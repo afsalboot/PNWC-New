@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { FaChevronDown, FaPlus, FaTrash } from "react-icons/fa6";
+import { Boxes, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api, emptyBorrower, emptyTransaction } from "./constants";
-import { Field, Modal, TextArea } from "./ui";
+import { Dropdown, Field, LoadingButton, Modal, TextArea } from "./ui";
 
 export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
   const { user } = useAuth();
@@ -109,37 +109,38 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
   }
 
   return (
-    <Modal title="Lend Equipment" eyebrow="Transaction module" onClose={onClose}>
-      <form className="formGrid" onSubmit={createTransaction}>
-        <div className="productLines span2">
-          <div className="productLinesHeader"><span>Equipment to lend</span><b>{transactionForm.items.length} product{transactionForm.items.length === 1 ? "" : "s"}</b></div>
+    <Modal title="Lend Equipment" eyebrow="Transaction module" className="!max-w-[900px]" onClose={onClose}>
+      <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={createTransaction}>
+        <div className="span2 grid gap-3 rounded-2xl border border-[#dce4de] bg-[#fafbf9] p-3 sm:col-span-2 sm:p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><span className="block text-xs font-extrabold tracking-[0.08em] text-[#217a67] uppercase">Equipment selection</span><small className="text-xs leading-5 text-[#66746f]">Choose each product and confirm its quantity.</small></div><b className="shrink-0 rounded-full bg-[#d9eee4] px-3 py-1.5 text-xs text-[#143e34]">{transactionForm.items.length} product{transactionForm.items.length === 1 ? "" : "s"}</b></div>
           {transactionForm.items.map((item, index) => {
             const selectedEquipment = availableEquipment.find((equipment) => equipment.id === item.equipmentId);
             return (
-              <div className="productLine" key={`${index}-${item.equipmentId}`}>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-[14px] border border-[#dce4de] bg-white p-2.5 sm:grid-cols-[minmax(0,1fr)_72px_auto] sm:gap-3 sm:p-3" key={`${index}-${item.equipmentId}`}>
                 <EquipmentPicker
+                  className="col-span-2 sm:col-span-1"
                   label={`Product ${index + 1}`}
                   equipment={availableEquipment}
                   selectedId={item.equipmentId}
                   excludedIds={transactionForm.items.filter((_, rowIndex) => rowIndex !== index).map((row) => row.equipmentId)}
                   onSelect={(value) => updateItem(index, "equipmentId", value)}
                 />
-                <label className="field quantityField">
-                  <span>Qty</span>
-                  <input min="1" max={selectedEquipment?.availableStock || 1} type="number" value={item.quantity} onChange={(event) => updateItem(index, "quantity", event.target.value)} required />
+                <label className="grid gap-1.5">
+                  <span className="text-[0.65rem] font-extrabold tracking-[0.05em] text-[#5c6c67] uppercase">Qty</span>
+                  <input className="min-h-11 w-full rounded-xl border border-[#cbd6ce] bg-[#f9faf8] px-2 text-center text-sm font-semibold outline-none focus:border-[#217a67] focus:ring-3 focus:ring-[#217a6720]" min="1" max={selectedEquipment?.availableStock || 1} type="number" value={item.quantity} onChange={(event) => updateItem(index, "quantity", event.target.value)} required />
                 </label>
-                {transactionForm.items.length > 1 && <button type="button" className="iconButton small dangerButton productRemoveButton" aria-label={`Remove product ${index + 1}`} title="Remove product" onClick={() => removeItem(index)}><FaTrash /></button>}
+                {transactionForm.items.length > 1 && <button type="button" className="mb-0.5 grid h-11 w-11 place-items-center rounded-xl border border-[#efd0cd] bg-[#fff5f3] text-[#b5423c] hover:bg-[#ffe8e4]" aria-label={`Remove product ${index + 1}`} title="Remove product" onClick={() => removeItem(index)}><Trash2 /></button>}
               </div>
             );
           })}
-          <button type="button" className="secondaryButton addProductButton" onClick={addItem}><FaPlus /> <span>Add another product</span></button>
+          <button type="button" className="secondaryButton !inline-flex !w-full !items-center !justify-center !gap-2 !border-dashed !border-[#9fbdb1] !bg-[#f1f8f4] !text-[#176453]" onClick={addItem}><Plus /> <span>Add another product</span></button>
         </div>
-        <label className="field span2">
-          <span>Borrower Name, ID or Phone</span>
-          <input value={borrowerSearch} onChange={(event) => updateBorrowerSearch(event.target.value)} placeholder="Type name, ID or phone to fetch previous borrower" required />
+        <label className="grid gap-1.5 sm:col-span-2">
+          <span className="text-[0.68rem] font-extrabold tracking-[0.05em] text-[#5c6c67] uppercase">Borrower Name, ID or Phone</span>
+          <input className="min-h-11 w-full rounded-xl border border-[#cbd6ce] bg-[#f9faf8] px-3 text-base outline-none focus:border-[#217a67] focus:bg-white focus:ring-3 focus:ring-[#217a6720] sm:text-sm" value={borrowerSearch} onChange={(event) => updateBorrowerSearch(event.target.value)} placeholder="Search an existing borrower or enter a new one" required />
         </label>
         {matchedBorrower && (
-          <div className="borrowerMatch span2">
+          <div className="grid gap-1 rounded-2xl border border-[#cfe3d8] bg-[#edf7f1] p-3 sm:col-span-2">
             <b>{matchedBorrower.name}</b>
             <span>{matchedBorrower.borrowerId} - {matchedBorrower.phone}</span>
             <p>{matchedBorrower.address || "Previous borrower found."}</p>
@@ -160,46 +161,27 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
         )}
         <Field label="Issued By" value={transactionForm.issuedBy || user?.name || ""} onChange={(value) => updateTransaction("issuedBy", value)} required />
         <TextArea label="Loan Notes" value={transactionForm.notes} onChange={(value) => updateTransaction("notes", value)} />
-        {formError && <p className="formError span2">{formError}</p>}
-        <button className="primaryButton span2" disabled={saving || !availableEquipment.length}>
-          {saving ? "Lending..." : "Lend Equipment"}
-        </button>
+        {formError && <p className="formError span2 sm:col-span-2">{formError}</p>}
+        <LoadingButton className="primaryButton span2 !min-h-12 sm:col-span-2" disabled={!availableEquipment.length} loading={saving}>Lend Equipment</LoadingButton>
       </form>
     </Modal>
   );
 }
 
-export function EquipmentPicker({ label = "Equipment", equipment, selectedId, excludedIds = [], onSelect }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const selected = equipment.find((item) => item.id === selectedId);
-  const normalizedSearch = search.trim().toLowerCase();
-  const matches = equipment.filter((item) => {
-    if (excludedIds.includes(item.id)) return false;
-    if (!normalizedSearch) return true;
-    return [item.equipmentName, item.inventoryCode, item.category].some((value) => String(value || "").toLowerCase().includes(normalizedSearch));
-  });
+export function EquipmentPicker({ label = "Equipment", equipment, selectedId, excludedIds = [], onSelect, className = "" }) {
+  const options = equipment
+    .filter((item) => !excludedIds.includes(item.id))
+    .map((item) => ({
+      value: item.id,
+      label: `${item.inventoryCode} - ${item.equipmentName}`,
+      description: `${item.availableStock} available${item.category ? ` · ${item.category}` : ""}`,
+      icon: Boxes,
+    }));
 
   return (
-    <div className="field equipmentPicker">
-      <span>{label}</span>
-      <button type="button" className={`equipmentPickerTrigger${open ? " active" : ""}`} onClick={() => setOpen((value) => !value)}>
-        <span>{selected ? `${selected.inventoryCode} - ${selected.equipmentName}` : "Select equipment"}</span>
-        <FaChevronDown />
-      </button>
-      {open && (
-        <div className="equipmentPickerMenu">
-          <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search equipment or code" />
-          <div className="equipmentPickerList" role="listbox">
-            {matches.length ? matches.map((item) => (
-              <button type="button" key={item.id} className={item.id === selectedId ? "selected" : ""} onClick={() => { onSelect(item.id); setOpen(false); setSearch(""); }}>
-                <b>{item.inventoryCode} - {item.equipmentName}</b>
-                <span>{item.availableStock} available</span>
-              </button>
-            )) : <p className="emptyText">No matching equipment.</p>}
-          </div>
-        </div>
-      )}
+    <div className={`relative grid min-w-0 gap-1.5 ${className}`.trim()}>
+      <span className="text-[0.65rem] font-extrabold tracking-[0.05em] text-[#5c6c67] uppercase">{label}</span>
+      <Dropdown value={selectedId} options={options} onChange={onSelect} placeholder="Select equipment" searchable searchPlaceholder="Search equipment or code" ariaLabel={label} />
     </div>
   );
 }

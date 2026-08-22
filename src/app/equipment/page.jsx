@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FaBoxesStacked, FaFileArrowUp, FaPlus } from "react-icons/fa6";
+import { Boxes, Plus, Upload } from "lucide-react";
 import { BulkEquipmentModal } from "@/components/app/BulkEquipmentModal";
 import { EquipmentModal } from "@/components/app/EquipmentModal";
 import { api, conditions, filterRows, categories } from "@/components/app/constants";
@@ -40,35 +40,48 @@ export default function EquipmentPage() {
 
   return (
     <AppLayout activeView="Equipment" search={search} onSearch={setSearch} loading={loading} message={message}>
-      <div className="actionHeader">
-        <div className="actionHeaderActions">
-          <button className="secondaryButton" onClick={() => setBulkModalOpen(true)}><FaFileArrowUp /> <span>Bulk Add</span></button>
-          <button className="primaryButton" onClick={() => setEquipmentModalOpen(true)}><FaPlus /> <span>Add Equipment</span></button>
+      <div className="actionHeader !block">
+        <div className="actionHeaderActions !grid !w-full !grid-cols-2 !gap-2 sm:!ml-auto sm:!flex sm:!w-auto">
+          <button className="secondaryButton !min-w-0 !px-2 sm:!px-4" onClick={() => setBulkModalOpen(true)}><Upload /> <span>Bulk Add</span></button>
+          <button className="primaryButton !min-w-0 !px-2 sm:!px-4" onClick={() => setEquipmentModalOpen(true)}><Plus /> <span>Add Equipment</span></button>
         </div>
       </div>
-      <section className="glass filterPanel compactFilterPanel">
+      <section className="glass filterPanel compactFilterPanel !grid !grid-cols-1 !gap-3 !rounded-2xl !p-3 sm:!grid-cols-2 sm:!p-4 xl:!grid-cols-4">
         <Field label="Category" value={filters.category} onChange={(value) => updateFilter("category", value)} options={["", ...categories]} />
         <Field label="Status" value={filters.status} onChange={(value) => updateFilter("status", value)} options={["", "Available", "Rented", "Maintenance"]} />
         <Field label="Condition" value={filters.condition} onChange={(value) => updateFilter("condition", value)} options={["", ...conditions]} />
-        <button type="button" className="secondaryButton" onClick={() => setFilters({ category: "", status: "", condition: "" })}>Clear</button>
+        <button type="button" className="secondaryButton !w-full" onClick={() => setFilters({ category: "", status: "", condition: "" })}>Clear</button>
       </section>
-      <DataPanel contentClassName="equipmentList" empty="Your inventory shelf is ready. Add the first equipment item to begin lending.">
+      <DataPanel contentClassName="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" empty="Your inventory shelf is ready. Add the first equipment item to begin lending.">
         {visibleEquipment.map((equipment) => (
-          <article className="equipmentListRow" key={equipment.id}>
-            {equipment.image ? (
-              <img className="equipmentListThumb" src={equipment.image} alt="" />
-            ) : (
-              <div className="equipmentListThumb photoPlaceholder">
-                <FaBoxesStacked />
+          <article className="relative grid min-w-0 gap-4 rounded-[18px] border border-[#dce4de] bg-[#fbfcfa] p-4 transition hover:-translate-y-0.5 hover:border-[#bad2c7] hover:shadow-[0_14px_32px_rgba(24,48,41,0.09)]" key={equipment.id}>
+            <div className="flex min-w-0 items-start gap-3">
+              {equipment.image ? (
+                <img className="h-12 w-12 shrink-0 rounded-2xl border border-[#dce4de] object-cover" src={equipment.image} alt="" />
+              ) : (
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e6f1eb] text-lg text-[#217a67]">
+                  <Boxes />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <span className="block truncate text-[0.67rem] font-extrabold tracking-[0.09em] text-[#217a67] uppercase">{equipment.inventoryCode}</span>
+                <b className="mt-1 block truncate text-base text-[#1a2825]">{equipment.equipmentName}</b>
+                <span className="block truncate text-xs text-[#74817c]">{equipment.category}</span>
               </div>
-            )}
-            <div className="equipmentListInfo"><b>{equipment.equipmentName}</b><span>{equipment.inventoryCode} · {equipment.category}</span><small>{equipment.availableStock} of {equipment.totalStock} available</small></div>
-            <Pill>{equipment.status}</Pill>
-            <RecordActions
-              viewHref={`/equipment/${equipment.id}`}
-              onEdit={() => setEditingEquipment(equipment)}
-              onDelete={() => setDeletingEquipment(equipment)}
-            />
+              <RecordActions
+                viewHref={`/equipment/${equipment.id}`}
+                onEdit={() => setEditingEquipment(equipment)}
+                onDelete={() => setDeletingEquipment(equipment)}
+              />
+            </div>
+            <div className="grid grid-cols-[1fr_auto] items-end gap-3 rounded-2xl border border-[#e3e9e4] bg-white px-3.5 py-3">
+              <div>
+                <span className="block text-xs text-[#74817c]">Available stock</span>
+                <strong className="mt-0.5 block text-lg text-[#1a2825]">{equipment.availableStock} <small className="text-xs font-semibold text-[#74817c]">of {equipment.totalStock}</small></strong>
+              </div>
+              <Pill>{equipment.status}</Pill>
+            </div>
+            <div className="border-t border-[#e3e9e4] pt-3 text-xs font-semibold text-[#52615c]">Condition: {equipment.condition || "Not recorded"}</div>
           </article>
         ))}
       </DataPanel>

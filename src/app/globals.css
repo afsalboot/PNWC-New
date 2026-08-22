@@ -894,6 +894,131 @@ textarea:focus {
   border-radius: 16px;
 }
 
+.pageSkeleton {
+  display: grid;
+  gap: 16px;
+}
+
+.skeletonFilter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.skeletonField,
+.skeletonPill {
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(221, 232, 230, 0.64) 18%, rgba(255, 255, 255, 0.96) 48%, rgba(221, 232, 230, 0.64) 78%);
+  background-size: 220% 100%;
+  animation: shimmer 1100ms ease-in-out infinite;
+}
+
+.skeletonField {
+  height: 54px;
+  border-radius: 16px;
+}
+
+.skeletonPanel {
+  display: grid;
+  gap: 22px;
+}
+
+.skeletonHeading {
+  width: min(240px, 54%);
+  height: 22px;
+}
+
+.skeletonRouteTitle {
+  width: min(320px, 70%);
+  height: 48px;
+  margin-bottom: 26px;
+}
+
+.skeletonRows {
+  display: grid;
+  gap: 10px;
+}
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 82px;
+  padding: 12px;
+  border: 1px solid rgba(220, 229, 227, 0.85);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.skeletonRow > div {
+  display: grid;
+  gap: 10px;
+}
+
+.skeletonPill {
+  width: 82px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.loadingButton {
+  position: relative;
+}
+
+.loadingButton .buttonContent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  transition: opacity 160ms ease;
+}
+
+.loadingButton[aria-busy="true"] .buttonContent {
+  opacity: 0;
+}
+
+.buttonSpinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: buttonSpin 650ms linear infinite;
+}
+
+@keyframes buttonSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 720px) {
+  .skeletonFilter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skeletonRow:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonAvatar,
+  .skeletonLine,
+  .skeletonInput,
+  .skeletonField,
+  .skeletonPill,
+  .buttonSpinner {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+  }
+}
+
 .compactList {
   display: grid;
   gap: 9px;

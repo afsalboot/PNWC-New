@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FaArrowRight, FaDownload, FaFileArrowUp, FaTriangleExclamation } from "react-icons/fa6";
+import { ArrowRight, Download, TriangleAlert, Upload } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import * as XLSX from "xlsx";
@@ -13,7 +13,7 @@ import {
   equipmentImportStorageKey,
   parseWorkbookRows,
 } from "./bulkEquipmentImport";
-import { Modal } from "./ui";
+import { LoadingButton, Modal } from "./ui";
 
 export function BulkEquipmentModal({ onClose }) {
   const router = useRouter();
@@ -22,6 +22,7 @@ export function BulkEquipmentModal({ onClose }) {
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [downloadMessage, setDownloadMessage] = useState("");
+  const [downloading, setDownloading] = useState("");
 
   async function parseFile(file) {
     if (!file) return;
@@ -57,48 +58,58 @@ export function BulkEquipmentModal({ onClose }) {
   }
 
   async function downloadSampleCsv() {
-    await downloadFile(new Blob([createSampleCsv()], { type: "text/csv;charset=utf-8" }), "pnwc-equipment-sample.csv", setDownloadMessage);
+    setDownloading("csv");
+    try {
+      await downloadFile(new Blob([createSampleCsv()], { type: "text/csv;charset=utf-8" }), "pnwc-equipment-sample.csv", setDownloadMessage);
+    } finally {
+      setDownloading("");
+    }
   }
 
   async function downloadSampleExcel() {
-    await downloadFile(createSampleExcelBlob(), "pnwc-equipment-sample.xlsx", setDownloadMessage);
+    setDownloading("excel");
+    try {
+      await downloadFile(createSampleExcelBlob(), "pnwc-equipment-sample.xlsx", setDownloadMessage);
+    } finally {
+      setDownloading("");
+    }
   }
 
   return (
     <Modal title="Bulk Add Equipment" eyebrow="Equipment module" onClose={onClose}>
-      <div className="bulkImportPanel">
-        <div className={`bulkUploadDrop ${status === "reading" ? "isWorking" : ""}`}>
-          <FaFileArrowUp />
+      <div className="bulkImportPanel !grid !min-w-0 !gap-3 sm:!gap-4">
+        <div className={`bulkUploadDrop !min-h-40 !rounded-2xl !p-4 sm:!min-h-[190px] sm:!p-6 ${status === "reading" ? "isWorking" : ""}`}>
+          <Upload />
           <strong>{fileName || "Upload CSV or Excel file"}</strong>
           <p>After upload, continue to field mapping so each file column matches the equipment fields.</p>
           <input type="file" accept=".csv,.xls,.xlsx" onChange={(event) => parseFile(event.target.files?.[0])} />
         </div>
 
-        <div className="bulkTemplateActions">
-          <button type="button" className="secondaryButton" onClick={downloadSampleCsv}>
-            <FaDownload />
+        <div className="bulkTemplateActions !grid !grid-cols-1 !gap-2 min-[380px]:!grid-cols-2">
+          <LoadingButton type="button" className="secondaryButton !w-full" onClick={downloadSampleCsv} loading={downloading === "csv"} disabled={Boolean(downloading)}>
+            <Download />
             <span>Sample CSV</span>
-          </button>
-          <button type="button" className="secondaryButton" onClick={downloadSampleExcel}>
-            <FaDownload />
+          </LoadingButton>
+          <LoadingButton type="button" className="secondaryButton !w-full" onClick={downloadSampleExcel} loading={downloading === "excel"} disabled={Boolean(downloading)}>
+            <Download />
             <span>Sample Excel</span>
-          </button>
+          </LoadingButton>
         </div>
 
         <div className={`bulkImportStatus ${status}`}>
           {status === "idle" && <span>Upload a file or download a sample template.</span>}
           {status === "reading" && <span>Reading file...</span>}
           {status === "ready" && <span>{rowCount} rows ready. Continue to map fields.</span>}
-          {status === "failed" && <><FaTriangleExclamation /><span>File upload failed.</span></>}
+          {status === "failed" && <><TriangleAlert /><span>File upload failed.</span></>}
         </div>
 
         {downloadMessage && <p className="formSuccess" role="status">{downloadMessage}</p>}
 
         {error && <p className="formError">{error}</p>}
 
-        <button type="button" className="primaryButton" disabled={status !== "ready"} onClick={goToMapping}>
+        <button type="button" className="primaryButton !w-full" disabled={status !== "ready"} onClick={goToMapping}>
           <span>Next: Field Mapping</span>
-          <FaArrowRight />
+          <ArrowRight />
         </button>
       </div>
     </Modal>

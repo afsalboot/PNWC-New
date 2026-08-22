@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FaClipboardCheck, FaHandHoldingMedical } from "react-icons/fa6";
+import { ClipboardCheck, PackageOpen } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { IssueModal } from "@/components/app/IssueModal";
 import { api, conditions, filterRows } from "@/components/app/constants";
-import { AppLayout, ConfirmationDialog, Field, Modal, TextArea, TransactionList, Title } from "@/components/app/ui";
+import { AppLayout, AsyncForm, ConfirmationDialog, Field, LoadingButton, Modal, TextArea, TransactionList, Title } from "@/components/app/ui";
 import { usePnwcData } from "@/components/app/usePnwcData";
 
 function todayValue() {
@@ -113,19 +113,18 @@ export default function TransactionsPage() {
 
   return (
     <AppLayout activeView="Transactions" search={search} onSearch={setSearch} loading={loading} message={message}>
-      <div className="actionHeader">
+      <div className="actionHeader !flex !flex-col !gap-3 sm:!flex-row sm:!items-center sm:!justify-between">
         <Title eyebrow="Transaction module" title="" />
-        <div className="actionHeaderActions">
-          <Link className="secondaryButton" href="/returns"><FaClipboardCheck /> <span>Returns</span></Link>
-          <button className="primaryButton" onClick={() => setIssueModalOpen(true)}><FaHandHoldingMedical /> <span>Lend</span></button>
+        <div className="actionHeaderActions !grid !w-full !grid-cols-2 !gap-2 sm:!flex sm:!w-auto">
+          <Link className="secondaryButton !min-h-11 !justify-center !rounded-xl" href="/returns"><ClipboardCheck /> <span>Return history</span></Link>
+          <button className="primaryButton !min-h-11 !justify-center !rounded-xl" onClick={() => setIssueModalOpen(true)}><PackageOpen /> <span>Lend equipment</span></button>
         </div>
       </div>
-      <section className="glass filterPanel compactFilterPanel dateFilterPanel">
+      <section className="glass filterPanel compactFilterPanel dateFilterPanel !grid !grid-cols-1 !gap-3 !rounded-2xl !p-3 sm:!grid-cols-2 sm:!p-4 xl:!grid-cols-4">
         <Field label="Status" value={filters.status} onChange={(value) => updateFilter("status", value)} options={["", "Active", "Partial", "Returned"]} />
         <Field label="Issued By" value={filters.issuedBy} onChange={(value) => updateFilter("issuedBy", value)} options={["", ...issuedByOptions]} />
-        <Field label="From" type="date" value={filters.from} onChange={(value) => updateFilter("from", value)} />
-        <Field label="To" type="date" value={filters.to} onChange={(value) => updateFilter("to", value)} />
-        <button type="button" className="secondaryButton" onClick={() => setFilters({ status: "", issuedBy: "", from: "", to: "" })}>Clear</button>
+        <Field label="From / To" type="date" mode="range" value={{ start: filters.from, end: filters.to }} onChange={(range) => setFilters((current) => ({ ...current, from: range.start, to: range.end }))} />
+        <button type="button" className="secondaryButton !w-full" onClick={() => setFilters({ status: "", issuedBy: "", from: "", to: "" })}>Clear</button>
       </section>
       <TransactionList
         rows={visibleTransactions}
@@ -151,13 +150,13 @@ export default function TransactionsPage() {
         />
       )}
       {selectedTransaction && (
-        <Modal className="receiveModal" eyebrow="Return module" title="Receive equipment" onClose={() => setSelectedTransaction(null)}>
-          <form className="formGrid" onSubmit={completeReturn}>
-            <div className="returnSummary span2">
+        <Modal className="receiveModal !max-w-[840px]" eyebrow="Return module" title="Receive equipment" onClose={() => setSelectedTransaction(null)}>
+          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-4 sm:!grid-cols-2" onSubmit={completeReturn}>
+            <div className="returnSummary span2 !grid !gap-1 !rounded-2xl !border !border-[#cfe1d7] !bg-[#eff7f2] !p-4">
               <b>{selectedTransaction.transactionId}</b>
               <span>{selectedTransaction.borrowerName} - choose products to return now</span>
             </div>
-            <div className="returnLines span2">
+            <div className="returnLines span2 !grid !gap-3">
               <div className="productLinesHeader"><div><span>Products ready to return</span><small>Choose one product or complete the full return.</small></div><button type="button" className="selectAllReturnButton" onClick={() => setReturnForm((form) => ({ ...form, items: form.items.map((item) => ({ ...item, selected: !form.items.every((row) => row.selected) })) }))}>{returnForm.items.every((item) => item.selected) ? "Clear all" : "Select all"}</button></div>
               {getRemainingItems(selectedTransaction).map((item) => {
                 const formItem = returnForm.items.find((row) => row.equipmentId === item.equipmentId) || { selected: false, quantity: item.quantity };
@@ -174,13 +173,13 @@ export default function TransactionsPage() {
             <div className="field"><span>Received By</span><div className="readonlyField accountReadOnly"><span>{user?.name || "Logged-in user"}</span></div></div>
             <Field label="Return Date" type="date" value={returnForm.returnDate} onChange={(value) => setReturnForm((form) => ({ ...form, returnDate: value }))} required />
             <TextArea label="Remarks" value={returnForm.remarks} onChange={(value) => setReturnForm((form) => ({ ...form, remarks: value }))} />
-            <button className="primaryButton span2">Submit Return</button>
-          </form>
+            <LoadingButton className="primaryButton span2">Submit Return</LoadingButton>
+          </AsyncForm>
         </Modal>
       )}
       {editingTransaction && (
         <Modal eyebrow="Transaction module" title="Edit Transaction" onClose={() => setEditingTransaction(null)}>
-          <form className="formGrid" onSubmit={saveTransaction}>
+          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2" onSubmit={saveTransaction}>
             <div className="returnSummary span2">
               <b>{editingTransaction.transactionId}</b>
               <span>{editingTransaction.borrowerName} - {editingTransaction.equipmentName}</span>
@@ -190,8 +189,8 @@ export default function TransactionsPage() {
             <div className="field"><span>Received By</span><div className="readonlyField">{editingTransaction.receivedBy || "Not received yet"}</div></div>
             <Field label="Return Condition" value={editingTransaction.returnCondition || ""} onChange={(value) => updateEditingTransaction("returnCondition", value)} options={["", ...conditions]} />
             <TextArea label="Notes" value={editingTransaction.notes || ""} onChange={(value) => updateEditingTransaction("notes", value)} />
-            <button className="primaryButton span2">Save Transaction</button>
-          </form>
+            <LoadingButton className="primaryButton span2">Save Transaction</LoadingButton>
+          </AsyncForm>
         </Modal>
       )}
     </AppLayout>

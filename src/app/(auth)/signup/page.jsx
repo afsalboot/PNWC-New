@@ -1,121 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { FaEye, FaEyeSlash, FaWandMagicSparkles } from "react-icons/fa6";
-import { useAuth } from "@/context/AuthContext";
+import { ArrowLeft, ShieldHalf, UserRoundCheck, UsersRound } from "lucide-react";
 
 export default function SignupPage() {
-  const { signup } = useAuth();
-  const [message, setMessage] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    username: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
-  });
-
-  function updateForm(key, value) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  async function submitSignup(event) {
-    event.preventDefault();
-    setMessage("");
-    if (form.name.trim().length < 2) {
-      setMessage("Enter your full name.");
-      return;
-    }
-    if (!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(form.username)) {
-      setMessage("Username must be 3-24 characters using lowercase letters, numbers, dot, dash, or underscore.");
-      return;
-    }
-    if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}/.test(form.password)) {
-      setMessage("Password needs 8 characters, one uppercase letter, one lowercase letter, and one number.");
-      return;
-    }
-    if (form.password !== form.confirmPassword) {
-      setMessage("Passwords do not match");
-      return;
-    }
-
-    try {
-      await signup(form);
-    } catch (error) {
-      setMessage(error.message);
-    }
-  }
-
-  function suggestUsername() {
-    const base = form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "") || "pnwc.user";
-    updateForm("username", `${base.slice(0, 18)}${Math.floor(10 + Math.random() * 90)}`);
-  }
-
-  function suggestPassword() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
-    const password = Array.from({ length: 12 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-    updateForm("password", password);
-    updateForm("confirmPassword", password);
-    setShowPassword(true);
-  }
-
   return (
-    <main className="authPage">
-      <div className="authShell">
-        <aside className="authAside signupAside">
+    <main className="authPage !grid !min-h-dvh !place-items-center !overflow-auto !bg-[radial-gradient(circle_at_12%_12%,rgba(93,169,139,0.28),transparent_24rem),#e9eee8] !p-0 sm:!p-4 lg:!p-7">
+      <div className="authShell !grid !min-h-dvh !w-full !grid-cols-1 !overflow-hidden !border-[#143e341f] !bg-white !shadow-[0_32px_90px_rgba(25,54,46,0.18)] sm:!min-h-[calc(100dvh-32px)] sm:!rounded-[28px] sm:!border lg:!min-h-[min(720px,calc(100dvh-56px))] lg:!max-w-[1080px] lg:!grid-cols-[minmax(320px,0.9fr)_minmax(430px,1.1fr)]">
+        <aside className="authAside signupAside !flex !min-h-[86px] !flex-col !justify-between !bg-[radial-gradient(circle_at_18%_88%,rgba(180,230,204,0.22),transparent_18rem),#143e34] !p-5 !text-white sm:!min-h-[240px] sm:!p-7 lg:!min-h-full lg:!p-[38px]">
           <div className="authBrand"><img src="/Logo.jpeg" alt="PNWC" /><div><strong>PNWC</strong><span>Hospital equipment lending</span></div></div>
-          <div className="authAsideCopy"><span>TEAM ACCESS</span><h2>Build a stronger lending desk.</h2><p>Create your workspace identity and help keep every handover accountable.</p></div>
-          <div className="authFeatureList"><span><b>01</b> Choose a username people can remember</span><span><b>02</b> Use a strong password you control</span><span><b>03</b> Join as a volunteer and get started</span></div>
+          <div className="authAsideCopy !hidden sm:!block"><span>CONTROLLED ACCESS</span><h2>Every account has a clear owner.</h2><p>Volunteer access is created and managed inside the protected PNWC workspace.</p></div>
+          <div className="authFeatureList !hidden lg:!grid"><span><b>01</b> Verified team access</span><span><b>02</b> Role-based permissions</span><span><b>03</b> Accountable handovers</span></div>
         </aside>
-        <section className="authPanel glass authFormPanel">
-        <div className="authHeader">
-          <div>
-            <span className="authKicker">Team access</span>
-            <h1>Create your account</h1>
-            <p>Set your details once, then keep your lending work in one place.</p>
+        <section className="authPanel authFormPanel !flex !min-h-[calc(100dvh-86px)] !min-w-0 !flex-col !justify-start !gap-6 !rounded-none !border-0 !bg-white !px-5 !py-10 !shadow-none sm:!min-h-0 sm:!px-12 lg:!justify-center lg:!p-[clamp(36px,6vw,72px)]">
+          <span className="grid h-[58px] w-[58px] place-items-center rounded-[18px] bg-[#d9eee4] text-[1.35rem] text-[#143e34]"><UserRoundCheck /></span>
+          <div className="authHeader"><div><span className="authKicker">Account access</span><h1>Ask your super admin</h1><p>Public sign-up is disabled. Only a signed-in super admin can create a volunteer account.</p></div></div>
+          <div className="grid gap-2.5">
+            <div className="grid grid-cols-[auto_1fr] gap-3 rounded-[14px] border border-[#dce4de] bg-[#fafbf9] p-3.5"><UsersRound className="mt-1 text-[#217a67]" /><span className="grid gap-1"><b>Super admin creates the account</b><small className="leading-relaxed text-[#66746f]">Your name, username, and temporary password are added securely.</small></span></div>
+            <div className="grid grid-cols-[auto_1fr] gap-3 rounded-[14px] border border-[#dce4de] bg-[#fafbf9] p-3.5"><ShieldHalf className="mt-1 text-[#217a67]" /><span className="grid gap-1"><b>You sign in with assigned access</b><small className="leading-relaxed text-[#66746f]">Your role controls which PNWC tools are available.</small></span></div>
           </div>
-        </div>
-        <form className="authForm signupForm" onSubmit={submitSignup}>
-          <label className="field">
-            <span>Full Name</span>
-            <input value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder="Volunteer name" required />
-          </label>
-          <label className="field">
-            <span>Username</span>
-            <div className="suggestionField"><input value={form.username} onChange={(event) => updateForm("username", event.target.value.toLowerCase().replace(/\s/g, ""))} placeholder="volunteer" minLength="3" maxLength="24" required /><button type="button" className="suggestionButton" onClick={suggestUsername} title="Suggest username" aria-label="Suggest username"><FaWandMagicSparkles /></button></div>
-          </label>
-          <label className="field">
-            <span>Email</span>
-            <input type="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} placeholder="volunteer@pnwc.org" />
-          </label>
-          <label className="field">
-            <span>Phone</span>
-            <input value={form.phone} onChange={(event) => updateForm("phone", event.target.value)} placeholder="Phone number" />
-          </label>
-          <label className="field">
-            <span>Password</span>
-            <div className="passwordField"><input type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateForm("password", event.target.value)} minLength="8" required /><button type="button" className="passwordToggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}>{showPassword ? <FaEyeSlash /> : <FaEye />}</button><button type="button" className="passwordSuggestButton" onClick={suggestPassword}>Suggest</button></div>
-            <small className={`passwordHint ${passwordStrength(form.password).tone}`}>{passwordStrength(form.password).label}</small>
-          </label>
-          <label className="field">
-            <span>Confirm Password</span>
-            <input type="password" value={form.confirmPassword} onChange={(event) => updateForm("confirmPassword", event.target.value)} required />
-          </label>
-          {message && <p className="emptyText">{message}</p>}
-          <button className="primaryButton">Create Account</button>
-          <Link className="authLink" href="/login">Back to login</Link>
-        </form>
+          <Link className="primaryButton !inline-flex !w-full !items-center !justify-center !gap-2.5 !no-underline sm:!w-fit" href="/login"><ArrowLeft /><span>Back to sign in</span></Link>
         </section>
       </div>
     </main>
   );
-}
-
-function passwordStrength(value) {
-  if (!value) return { label: "Use 8+ characters with upper, lower, and number.", tone: "neutral" };
-  if (value.length >= 8 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)) return { label: "Strong password", tone: "strong" };
-  return { label: "Add uppercase, lowercase, and a number.", tone: "weak" };
 }

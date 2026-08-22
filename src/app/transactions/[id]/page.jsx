@@ -2,10 +2,10 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { FaPlus, FaTrash } from "react-icons/fa6";
+import { Plus, Trash2 } from "lucide-react";
 import { api, conditions, formatDate } from "@/components/app/constants";
 import { EquipmentPicker } from "@/components/app/IssueModal";
-import { AppLayout, ConfirmationDialog, DetailGrid, DetailPage, Field, Modal, TextArea } from "@/components/app/ui";
+import { AppLayout, AsyncForm, ConfirmationDialog, DetailGrid, DetailPage, Field, LoadingButton, Modal, RecordActions, TextArea } from "@/components/app/ui";
 import { usePnwcData } from "@/components/app/usePnwcData";
 
 export default function TransactionDetailsPage() {
@@ -45,8 +45,11 @@ export default function TransactionDetailsPage() {
       {transaction ? (
         <DetailPage eyebrow="Transaction module" title="Transaction details" recordId={transaction.transactionId} status={transaction.status}>
             <div className="detailPageActions">
-              <button type="button" className="secondaryButton" onClick={() => setEditingTransaction({ ...transaction, items: getEditItems(transaction) })}>Edit</button>
-              <button type="button" className="dangerOutlineButton" onClick={() => setDeletingTransaction(true)}>Delete</button>
+              <RecordActions
+                label={`Actions for ${transaction.transactionId}`}
+                onEdit={() => setEditingTransaction({ ...transaction, items: getEditItems(transaction) })}
+                onDelete={() => setDeletingTransaction(true)}
+              />
             </div>
             <section className="transactionProducts">
               <div className="transactionProductsHeader"><div><span>Products in this transaction</span><small>Issued together for this borrower</small></div><b>{getProductItems(transaction).length} product{getProductItems(transaction).length === 1 ? "" : "s"}</b></div>
@@ -75,7 +78,7 @@ export default function TransactionDetailsPage() {
       ) : <section className="glass panel"><p className="emptyText">Transaction not found.</p></section>}
       {editingTransaction && (
         <Modal title="Edit Transaction" onClose={() => setEditingTransaction(null)}>
-          <form className="formGrid" onSubmit={saveTransaction}>
+          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2" onSubmit={saveTransaction}>
             <div className="returnSummary span2">
               <b>{editingTransaction.transactionId}</b>
               <span>{editingTransaction.borrowerName} - {editingTransaction.items.length} product{editingTransaction.items.length === 1 ? "" : "s"}</span>
@@ -95,17 +98,17 @@ export default function TransactionDetailsPage() {
                     <span>Qty</span>
                     <input min="1" type="number" value={item.quantity} onChange={(event) => setEditingTransaction((current) => ({ ...current, items: current.items.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row) }))} required />
                   </label>
-                  {editingTransaction.items.length > 1 && <button type="button" className="iconButton small dangerButton productRemoveButton" aria-label="Remove product" title="Remove product" onClick={() => setEditingTransaction((current) => ({ ...current, items: current.items.filter((_, rowIndex) => rowIndex !== index) }))}><FaTrash /></button>}
+                  {editingTransaction.items.length > 1 && <button type="button" className="iconButton small dangerButton productRemoveButton" aria-label="Remove product" title="Remove product" onClick={() => setEditingTransaction((current) => ({ ...current, items: current.items.filter((_, rowIndex) => rowIndex !== index) }))}><Trash2 /></button>}
                 </div>
               ))}
-              <button type="button" className="secondaryButton addProductButton" onClick={() => setEditingTransaction((current) => ({ ...current, items: [...current.items, { equipmentId: "", quantity: 1 }] }))}><FaPlus /> <span>Add product</span></button>
+              <button type="button" className="secondaryButton addProductButton" onClick={() => setEditingTransaction((current) => ({ ...current, items: [...current.items, { equipmentId: "", quantity: 1 }] }))}><Plus /> <span>Add product</span></button>
             </div>
             <Field label="Issued By" value={editingTransaction.issuedBy || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, issuedBy: value }))} />
             <div className="field"><span>Received By</span><div className="readonlyField">{editingTransaction.receivedBy || "Not received yet"}</div></div>
             <Field label="Return Condition" value={editingTransaction.returnCondition || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, returnCondition: value }))} options={["", ...conditions]} />
             <TextArea label="Notes" value={editingTransaction.notes || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, notes: value }))} />
-            <button className="primaryButton span2">Save Transaction</button>
-          </form>
+            <LoadingButton className="primaryButton span2">Save Transaction</LoadingButton>
+          </AsyncForm>
         </Modal>
       )}
       {deletingTransaction && (

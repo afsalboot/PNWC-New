@@ -3,9 +3,7 @@ export const views = [
   { label: "Transactions", href: "/transactions", icon: "transactions" },
   { label: "Borrowers", href: "/borrowers", icon: "borrowers" },
   { label: "Equipment", href: "/equipment", icon: "equipment" },
-  { label: "Returns", href: "/returns", icon: "returns" },
   { label: "Profile", href: "/profile", icon: "profile" },
-  { label: "Users", href: "/users", icon: "users", roles: ["super_admin"] },
 ];
 
 export const categories = [

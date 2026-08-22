@@ -57,20 +57,6 @@ export function AuthProvider({ children }) {
     router.replace("/dashboard");
   }, [router]);
 
-  const signup = useCallback(async function signup(payload) {
-    const response = await fetch("/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.message || "Signup failed");
-    }
-    setUser(data.user);
-    router.replace("/dashboard");
-  }, [router]);
-
   const logout = useCallback(async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
@@ -84,7 +70,7 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, signup, logout, refreshUser }), [user, loading, login, signup, logout, refreshUser]);
+  const value = useMemo(() => ({ user, loading, login, logout, refreshUser }), [user, loading, login, logout, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

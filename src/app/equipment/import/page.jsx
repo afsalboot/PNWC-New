@@ -2,14 +2,14 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { FaArrowLeft, FaCircleCheck, FaFileImport, FaTriangleExclamation } from "react-icons/fa6";
+import { ArrowLeft, CircleCheck, FileInput, TriangleAlert } from "lucide-react";
 import { api } from "@/components/app/constants";
 import {
   equipmentImportFields,
   equipmentImportStorageKey,
   mapRowToEquipment,
 } from "@/components/app/bulkEquipmentImport";
-import { AppLayout, Field } from "@/components/app/ui";
+import { AppLayout, Field, LoadingButton } from "@/components/app/ui";
 
 export default function EquipmentImportPage() {
   const [storedImportData] = useState(() => readStoredImportData());
@@ -61,14 +61,14 @@ export default function EquipmentImportPage() {
 
   return (
     <AppLayout activeView="Equipment" search={search} onSearch={setSearch} loading={false} message={message}>
-      <div className="actionHeader">
+      <div className="actionHeader !flex !flex-col !items-stretch !gap-3 sm:!flex-row sm:!items-center">
         <div className="sectionTitle">
           <div>
             <span className="eyebrow">Bulk import</span>
             <h2>Field mapping</h2>
           </div>
         </div>
-        <Link className="secondaryButton" href="/equipment"><FaArrowLeft /> <span>Back</span></Link>
+        <Link className="secondaryButton !w-full sm:!w-auto" href="/equipment"><ArrowLeft /> <span>Back</span></Link>
       </div>
 
       {!importData ? (
@@ -78,12 +78,12 @@ export default function EquipmentImportPage() {
         </section>
       ) : (
         <>
-          <section className="glass panel">
+          <section className="glass panel !min-w-0 !rounded-[18px] !p-3.5 sm:!p-5">
             <div className="bulkImportStatus ready">
-              <FaFileImport />
+              <FileInput />
               <span>{importData.fileName} - {importData.rows.length} rows detected.</span>
             </div>
-            <div className="mappingGrid">
+            <div className="mappingGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2 xl:!grid-cols-3">
               {equipmentImportFields.map((field) => (
                 <Field
                   key={field.key}
@@ -97,7 +97,7 @@ export default function EquipmentImportPage() {
             </div>
           </section>
 
-          <section className="glass panel">
+          <section className="glass panel !min-w-0 !rounded-[18px] !p-3.5 sm:!p-5">
             <div className="sectionTitle">
               <div>
                 <span className="eyebrow">Preview</span>
@@ -112,17 +112,15 @@ export default function EquipmentImportPage() {
                 </article>
               ))}
             </div>
-            <button type="button" className="primaryButton" disabled={!validRows.length || status === "importing"} onClick={importEquipment}>
-              {status === "importing" ? "Importing..." : "Import Mapped Equipment"}
-            </button>
+            <LoadingButton type="button" className="primaryButton !w-full sm:!w-auto" disabled={!validRows.length} loading={status === "importing"} onClick={importEquipment}>Import Mapped Equipment</LoadingButton>
           </section>
 
           {status !== "idle" && (
             <section className="glass panel">
               <div className={`bulkImportStatus ${status}`}>
                 {status === "importing" && <span>Importing equipment...</span>}
-                {status === "success" && <><FaCircleCheck /><span>{successCount} equipment items imported successfully.</span></>}
-                {status === "failed" && <><FaTriangleExclamation /><span>{successCount} imported, {failedCount} failed.</span></>}
+                {status === "success" && <><CircleCheck /><span>{successCount} equipment items imported successfully.</span></>}
+                {status === "failed" && <><TriangleAlert /><span>{successCount} imported, {failedCount} failed.</span></>}
               </div>
               {failedCount > 0 && (
                 <div className="bulkFailures">

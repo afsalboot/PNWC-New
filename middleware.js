@@ -19,7 +19,7 @@ export function middleware(request) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  if ((pathname === "/login" || pathname === "/signup") && hasToken) {
+  if (["/login", "/account-access", "/signup"].includes(pathname) && hasToken) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

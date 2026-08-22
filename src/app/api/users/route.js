@@ -128,3 +128,34 @@ export async function PATCH(request) {
     status: user.status || "Active",
   });
 }
+
+export async function DELETE(request) {
+  await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) {
+    return NextResponse.json({ message: "Login required" }, { status: 401 });
+  }
+  if (!requireRole(authUser, ["super_admin"])) {
+    return NextResponse.json({ message: "Super admin access required" }, { status: 403 });
+  }
+
+  const payload = await request.json().catch(() => ({}));
+  const userId = String(payload.id || "");
+  if (!userId) {
+    return NextResponse.json({ message: "User is required" }, { status: 400 });
+  }
+  if (userId === authUser.id) {
+    return NextResponse.json({ message: "Delete your own account from the profile danger area" }, { status: 400 });
+  }
+
+  const user = await User.findById(userId);
+  if (!user) {
+    return NextResponse.json({ message: "User not found" }, { status: 404 });
+  }
+  if (!['manager', 'volunteer'].includes(user.role)) {
+    return NextResponse.json({ message: "Super admin accounts cannot be deleted from team management" }, { status: 403 });
+  }
+
+  await User.deleteOne({ _id: user._id });
+  return NextResponse.json({ ok: true });
+}

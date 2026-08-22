@@ -53,14 +53,19 @@ function cleanTransaction(transaction) {
     quantity: items.reduce((total, item) => total + item.quantity, 0),
     items,
     returnedItems,
-    returnEvents: transaction.returnEvents || [],
+    returnEvents: (transaction.returnEvents || []).map((event) => ({
+      ...event,
+      receivedByUserId: event.receivedByUserId?.toString() || "",
+    })),
     transactionDate: transaction.dateOut || transaction.transactionDate || transaction.rentalDate,
     returnDate: transaction.dateReturned || transaction.returnDate,
     status,
     remarks: transaction.notes || transaction.remarks,
     notes: transaction.notes || transaction.remarks,
     issuedBy: transaction.issuedBy,
+    issuedByUserId: transaction.issuedByUserId?.toString() || "",
     receivedBy: transaction.receivedBy,
+    receivedByUserId: transaction.receivedByUserId?.toString() || "",
     returnCondition: transaction.returnCondition,
   };
 }
@@ -71,6 +76,10 @@ function statusIsReturned(status) {
 
 export async function GET() {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) {
+    return NextResponse.json({ message: "Login required" }, { status: 401 });
+  }
   const transactions = await Transaction.find()
     .populate("borrower")
     .populate("equipment")
@@ -136,7 +145,8 @@ export async function POST(request) {
     notes: payload.notes || payload.remarks || "",
     dateOut: payload.dateOut || new Date(),
     transactionDate: payload.dateOut || new Date(),
-    issuedBy: payload.issuedBy || authUser.name,
+    issuedBy: authUser.name,
+    issuedByUserId: authUser.id,
   });
 
   for (const { equipment, quantity } of itemEntries) {

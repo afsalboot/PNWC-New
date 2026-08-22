@@ -11,7 +11,6 @@ import { usePnwcData } from "@/components/app/usePnwcData";
 export default function TransactionDetailsPage() {
   const params = useParams();
   const router = useRouter();
-  const [search, setSearch] = useState("");
   const [editingTransaction, setEditingTransaction] = useState(null);
   const [deletingTransaction, setDeletingTransaction] = useState(false);
   const { loading, message, setMessage, equipment, transactions, loadData } = usePnwcData();
@@ -41,7 +40,7 @@ export default function TransactionDetailsPage() {
   }
 
   return (
-    <AppLayout activeView="Transactions" search={search} onSearch={setSearch} loading={loading} message={message}>
+    <AppLayout activeView="Transactions" loading={loading} message={message}>
       {transaction ? (
         <DetailPage eyebrow="Transaction module" title="Transaction details" recordId={transaction.transactionId} status={transaction.status}>
             <div className="detailPageActions">
@@ -51,18 +50,18 @@ export default function TransactionDetailsPage() {
                 onDelete={() => setDeletingTransaction(true)}
               />
             </div>
-            <section className="transactionProducts">
+            <section className="transactionProducts !gap-3 !rounded-[22px] !border-slate-200/90 !bg-white !p-4 sm:!p-5 lg:!p-6">
               <div className="transactionProductsHeader"><div><span>Products in this transaction</span><small>Issued together for this borrower</small></div><b>{getProductItems(transaction).length} product{getProductItems(transaction).length === 1 ? "" : "s"}</b></div>
               <div className="transactionProductList">
                 {getProductItems(transaction).map((item) => (
-                  <div className="transactionProductRow" key={item.equipmentId}>
+                  <div className="transactionProductRow !rounded-xl !border-slate-200/90 !bg-slate-50/60 !px-3 !py-3" key={item.equipmentId}>
                     <div><strong>{item.equipmentName}</strong><span>{item.inventoryCode}</span></div>
                     <b>x{item.quantity}</b>
                   </div>
                 ))}
               </div>
             </section>
-            <DetailGrid
+            <DetailGrid title="Transaction information" eyebrow="Details"
               rows={[
                 ["Borrower", transaction.borrowerName],
                 ["Borrower Phone", transaction.borrowerPhone],

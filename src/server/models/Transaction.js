@@ -11,7 +11,9 @@ const TransactionSchema = new mongoose.Schema(
     dateOut: { type: Date, default: Date.now },
     dateReturned: { type: Date },
     issuedBy: { type: String, default: "" },
+    issuedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true },
     receivedBy: { type: String, default: "" },
+    receivedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true },
     returnCondition: { type: String, default: "" },
     borrowerId: { type: mongoose.Schema.Types.ObjectId, ref: "Borrower" },
     equipmentId: { type: mongoose.Schema.Types.ObjectId, ref: "Equipment" },
@@ -32,13 +34,14 @@ const TransactionSchema = new mongoose.Schema(
       }],
       returnDate: { type: Date, default: Date.now },
       receivedBy: { type: String, default: "" },
+      receivedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
       remarks: { type: String, default: "" },
     }],
   },
   { timestamps: true, collection: "transactions" },
 );
 
-const requiredReferencePaths = ["equipment", "borrower", "equipmentId", "borrowerId", "items", "returnEvents"];
+const requiredReferencePaths = ["equipment", "borrower", "equipmentId", "borrowerId", "items", "returnEvents", "issuedByUserId", "receivedByUserId"];
 const cachedTransaction = mongoose.models.Transaction;
 const hasCurrentSchema = requiredReferencePaths.every((path) => cachedTransaction?.schema.path(path));
 

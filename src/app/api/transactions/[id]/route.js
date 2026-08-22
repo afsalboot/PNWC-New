@@ -61,6 +61,10 @@ function storedItems(transaction) {
 
 export async function GET(_request, { params }) {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) {
+    return NextResponse.json({ message: "Login required" }, { status: 401 });
+  }
   const { id } = await params;
   const transaction = await findTransaction(id).populate("borrower").populate("equipment").populate("borrowerId").populate("equipmentId").populate("items.equipment").populate("items.equipmentId").lean();
   if (!transaction) {

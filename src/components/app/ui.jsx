@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useState, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -50,7 +50,8 @@ const viewDescriptions = {
 export function AppLayout({ activeView, search, onSearch, loading, message, children }) {
   const { user, logout } = useAuth();
   const [navHidden, setNavHidden] = useState(false);
-  const showSearch = searchableViews.includes(activeView);
+  const appSearchRef = useRef(null);
+  const showSearch = searchableViews.includes(activeView) && typeof onSearch === "function";
   const showStatus = !loading && Boolean(message);
 
   useEffect(() => {
@@ -80,7 +81,10 @@ export function AppLayout({ activeView, search, onSearch, loading, message, chil
         {showSearch && (
           <label className="grid w-full min-w-0 gap-1 rounded-[14px] border border-[#dce4de] bg-white px-3.5 py-2.5 shadow-[0_8px_24px_rgba(24,48,41,0.07)] md:max-w-[380px]">
             <span className="text-[0.65rem] font-extrabold tracking-[0.08em] text-[#66746f] uppercase">Search</span>
-            <input className="min-h-6 min-w-0 border-0 bg-transparent text-base font-semibold text-[#1a2825] outline-none placeholder:text-[#8b9893] sm:text-sm" value={search} onChange={(event) => onSearch(event.target.value)} placeholder={searchPlaceholders[activeView] || `Search ${activeView.toLowerCase()}`} />
+            <span className="relative flex min-w-0 items-center">
+              <input ref={appSearchRef} className="min-h-6 min-w-0 flex-1 border-0 bg-transparent !pr-9 !pl-0 text-base font-semibold text-[#1a2825] outline-none placeholder:text-[#8b9893] sm:text-sm" value={search} onChange={(event) => onSearch(event.target.value)} placeholder={searchPlaceholders[activeView] || `Search ${activeView.toLowerCase()}`} />
+              {search && <button type="button" className="absolute right-0 grid h-7 w-7 place-items-center rounded-lg border-0 bg-transparent text-[#74817c] hover:bg-[#edf3ef] hover:text-[#143e34]" onMouseDown={(event) => event.preventDefault()} onClick={() => { onSearch(""); appSearchRef.current?.focus(); }} aria-label="Clear search" title="Clear search"><X className="h-4 w-4" /></button>}
+            </span>
           </label>
         )}
       </section>
@@ -119,15 +123,21 @@ export function PageSkeleton() {
   );
 }
 
-export function AsyncForm({ onSubmit, children, ...props }) {
+export function AsyncForm({ onSubmit, onError, children, ...props }) {
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (pending) return;
+    setError("");
     setPending(true);
     try {
       await onSubmit(event);
+    } catch (submitError) {
+      const message = submitError?.message || "Unable to save these changes. Check the form and try again.";
+      setError(message);
+      onError?.(submitError);
     } finally {
       setPending(false);
     }
@@ -135,8 +145,23 @@ export function AsyncForm({ onSubmit, children, ...props }) {
 
   return (
     <FormPendingContext.Provider value={pending}>
-      <form {...props} onSubmit={handleSubmit} aria-busy={pending}>{children}</form>
+      <form {...props} onSubmit={handleSubmit} aria-busy={pending}>
+        {error && <FormAlert>{error}</FormAlert>}
+        {children}
+      </form>
     </FormPendingContext.Provider>
+  );
+}
+
+export function FormAlert({ children, tone = "danger", className = "" }) {
+  const styles = tone === "warning"
+    ? "border-[#ead7ad] bg-[#fff8e8] text-[#805d19]"
+    : "border-[#efcbc6] bg-[#fff4f1] text-[#a23e32]";
+  return (
+    <div className={`col-span-full flex items-start gap-2.5 rounded-[14px] border px-3.5 py-3 text-sm font-semibold leading-5 ${styles} ${className}`.trim()} role="alert">
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{children}</span>
+    </div>
   );
 }
 
@@ -168,6 +193,7 @@ export function Dropdown({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [position, setPosition] = useState({ top: 0, left: 0, width: 240, maxHeight: 320 });
+  const [viewportVersion, setViewportVersion] = useState(0);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const searchRef = useRef(null);
@@ -175,23 +201,29 @@ export function Dropdown({
   const normalizedOptions = options.map(normalizeDropdownOption);
   const selectedOption = normalizedOptions.find((option) => String(option.value) === String(value ?? ""));
   const normalizedQuery = query.trim().toLowerCase();
-  const filteredOptions = normalizedOptions.filter((option) => !normalizedQuery || `${option.label} ${option.description || ""}`.toLowerCase().includes(normalizedQuery));
+  const filteredOptions = normalizedOptions.filter((option) => !normalizedQuery || `${option.label} ${option.selectedLabel || ""} ${option.code || ""} ${option.description || ""}`.toLowerCase().includes(normalizedQuery));
 
   useLayoutEffect(() => {
     if (!open || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
+    const visualViewport = window.visualViewport;
     const viewportMargin = 12;
-    const mobile = window.innerWidth < 640;
-    const width = mobile ? window.innerWidth - viewportMargin * 2 : Math.max(rect.width, 240);
-    const left = mobile ? viewportMargin : Math.max(viewportMargin, Math.min(window.innerWidth - width - viewportMargin, rect.left));
-    const estimatedHeight = Math.min(360, 20 + filteredOptions.length * 54 + (searchable ? 60 : 0) + (clearable ? 42 : 0));
-    const availableBelow = window.innerHeight - rect.bottom - viewportMargin;
-    const availableAbove = rect.top - viewportMargin;
+    const viewportTop = visualViewport?.offsetTop || 0;
+    const viewportLeft = visualViewport?.offsetLeft || 0;
+    const viewportWidth = visualViewport?.width || window.innerWidth;
+    const viewportHeight = visualViewport?.height || window.innerHeight;
+    const mobile = viewportWidth < 640;
+    const width = mobile ? viewportWidth - viewportMargin * 2 : Math.max(rect.width, 240);
+    const left = mobile ? viewportLeft + viewportMargin : Math.max(viewportLeft + viewportMargin, Math.min(viewportLeft + viewportWidth - width - viewportMargin, rect.left));
+    const estimatedHeight = Math.min(340, 20 + filteredOptions.length * 54 + (searchable ? 60 : 0) + (clearable ? 42 : 0));
+    const availableBelow = viewportTop + viewportHeight - rect.bottom - viewportMargin;
+    const availableAbove = rect.top - viewportTop - viewportMargin;
     const openAbove = availableBelow < Math.min(estimatedHeight, 220) && availableAbove > availableBelow;
-    const maxHeight = Math.max(150, Math.min(360, openAbove ? availableAbove - 8 : availableBelow - 8));
-    const top = openAbove ? Math.max(viewportMargin, rect.top - Math.min(estimatedHeight, maxHeight) - 8) : rect.bottom + 8;
+    const availableHeight = Math.max(96, openAbove ? availableAbove - 8 : availableBelow - 8);
+    const maxHeight = Math.min(340, availableHeight);
+    const top = openAbove ? Math.max(viewportTop + viewportMargin, rect.top - Math.min(estimatedHeight, maxHeight) - 8) : rect.bottom + 8;
     setPosition({ top, left, width, maxHeight });
-  }, [clearable, filteredOptions.length, open, searchable]);
+  }, [clearable, filteredOptions.length, open, searchable, viewportVersion]);
 
   useEffect(() => {
     if (!open) return;
@@ -210,23 +242,29 @@ export function Dropdown({
       }
     }
 
-    function closeFromViewportChange(event) {
+    function updateFromViewportChange(event) {
       if (event?.target instanceof Node && menuRef.current?.contains(event.target)) return;
-      setOpen(false);
-      setQuery("");
+      setViewportVersion((version) => version + 1);
     }
 
     document.addEventListener("pointerdown", closeFromOutside);
     document.addEventListener("keydown", closeFromKeyboard);
-    window.addEventListener("resize", closeFromViewportChange);
-    window.addEventListener("scroll", closeFromViewportChange, true);
-    const timer = window.setTimeout(() => searchable ? searchRef.current?.focus() : menuRef.current?.focus(), 0);
+    window.addEventListener("resize", updateFromViewportChange);
+    window.addEventListener("scroll", updateFromViewportChange, true);
+    window.visualViewport?.addEventListener("resize", updateFromViewportChange);
+    window.visualViewport?.addEventListener("scroll", updateFromViewportChange);
+    const timer = window.setTimeout(() => {
+      if (searchable && document.activeElement !== searchRef.current) searchRef.current?.focus({ preventScroll: true });
+      if (!searchable) menuRef.current?.focus({ preventScroll: true });
+    }, 0);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("pointerdown", closeFromOutside);
       document.removeEventListener("keydown", closeFromKeyboard);
-      window.removeEventListener("resize", closeFromViewportChange);
-      window.removeEventListener("scroll", closeFromViewportChange, true);
+      window.removeEventListener("resize", updateFromViewportChange);
+      window.removeEventListener("scroll", updateFromViewportChange, true);
+      window.visualViewport?.removeEventListener("resize", updateFromViewportChange);
+      window.visualViewport?.removeEventListener("scroll", updateFromViewportChange);
     };
   }, [open, searchable]);
 
@@ -242,12 +280,17 @@ export function Dropdown({
     }
   }, [activeIndex, filteredOptions, listboxId, open]);
 
-  function openMenu(direction = 0) {
+  function openMenu(direction = 0, focusSearch = false) {
     if (disabled) return;
     const selectedIndex = normalizedOptions.findIndex((option) => String(option.value) === String(value ?? ""));
     const nextIndex = selectedIndex >= 0 ? selectedIndex : 0;
     setActiveIndex(Math.max(0, Math.min(normalizedOptions.length - 1, nextIndex + direction)));
-    setOpen(true);
+    if (focusSearch && searchable) {
+      flushSync(() => setOpen(true));
+      searchRef.current?.focus({ preventScroll: true });
+    } else {
+      setOpen(true);
+    }
   }
 
   function closeMenu() {
@@ -304,10 +347,10 @@ export function Dropdown({
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
         disabled={disabled}
-        onClick={() => open ? closeMenu() : openMenu()}
+        onClick={() => open ? closeMenu() : openMenu(0, searchable)}
         onKeyDown={handleTriggerKeyDown}
       >
-        <span className={`min-w-0 flex-1 truncate ${selectedOption ? "text-[#1a2825]" : "text-[#84918d]"}`}>{selectedOption?.label || placeholder}</span>
+        <span className={`min-w-0 flex-1 truncate ${selectedOption ? "text-[#1a2825]" : "text-[#84918d]"}`}>{selectedOption?.selectedLabel || selectedOption?.label || placeholder}</span>
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-[#66746f] transition-transform duration-150 ${open ? "rotate-180 text-[#217a67]" : ""}`} aria-hidden="true" />
       </button>
       {required && <input className="datePickerNative" tabIndex={-1} value={selectedOption ? "selected" : ""} onChange={() => {}} required />}
@@ -326,7 +369,8 @@ export function Dropdown({
           {searchable && (
             <label className="relative block shrink-0">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#74817c]" aria-hidden="true" />
-              <input ref={searchRef} className="min-h-11 w-full rounded-xl border border-[#cbd6ce] bg-[#f9faf8] py-2 pr-3 pl-9 text-sm text-[#1a2825] outline-none placeholder:text-[#8b9893] focus:border-[#217a67] focus:bg-white focus:ring-3 focus:ring-[#217a6720]" value={query} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+              <input ref={searchRef} className="min-h-11 w-full rounded-xl border border-[#cbd6ce] bg-[#f9faf8] !py-2 !pr-12 !pl-10 text-sm text-[#1a2825] outline-none placeholder:text-[#8b9893] focus:border-[#217a67] focus:bg-white focus:ring-3 focus:ring-[#217a6720]" value={query} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }} placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
+              {query && <button type="button" className="absolute top-1/2 right-1.5 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg border-0 bg-transparent text-[#74817c] hover:bg-[#e7efea] hover:text-[#143e34]" onMouseDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); setActiveIndex(0); searchRef.current?.focus(); }} aria-label="Clear search" title="Clear search"><X className="h-4 w-4" /></button>}
             </label>
           )}
           <div className="grid min-h-0 flex-1 gap-1 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-color:#aebdb6_transparent] [scrollbar-width:thin]">
@@ -350,7 +394,7 @@ export function Dropdown({
                   {Icon && <Icon className={`h-[18px] w-[18px] shrink-0 ${selected ? "text-[#217a67]" : "text-[#74817c]"}`} aria-hidden="true" />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{option.label}</span>
-                    {option.description && <span className={`mt-0.5 block truncate text-xs font-medium ${selected ? "text-[#327361]" : "text-[#7a8883]"}`}>{option.description}</span>}
+                    {(option.code || option.description) && <span className={`mt-0.5 block truncate text-xs font-medium ${selected ? "text-[#327361]" : "text-[#7a8883]"}`}>{[option.code, option.description].filter(Boolean).join(" · ")}</span>}
                   </span>
                 </button>
               );
@@ -734,11 +778,11 @@ function isSameDay(left, right) {
   return left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate();
 }
 
-export function TextArea({ label, value, onChange }) {
+export function TextArea({ label, value, onChange, placeholder = "" }) {
   return (
     <label className="field span2 grid gap-1.5">
       <span className="text-[0.68rem] font-extrabold tracking-[0.05em] text-[#5c6c67] uppercase">{label}</span>
-      <textarea className="!min-h-24 !w-full !rounded-xl !border !border-[#cbd6ce] !bg-[#f9faf8] !px-3 !py-2.5 !text-base !text-[#1a2825] !shadow-none !outline-none focus:!border-[#217a67] focus:!bg-white focus:!ring-3 focus:!ring-[#217a6720] sm:!text-sm" value={value} onChange={(event) => onChange(event.target.value)} />
+      <textarea className="!min-h-24 !w-full !rounded-xl !border !border-[#cbd6ce] !bg-[#f9faf8] !px-3 !py-2.5 !text-base !text-[#1a2825] !shadow-none !outline-none placeholder:!text-[#8b9893] focus:!border-[#217a67] focus:!bg-white focus:!ring-3 focus:!ring-[#217a6720] sm:!text-sm" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
     </label>
   );
 }
@@ -817,7 +861,7 @@ export function DataPanel({ title, empty, children, contentClassName = "recordGr
   );
 }
 
-export function RecordActions({ viewHref, onEdit, onDelete, actions = [], label = "Record actions" }) {
+export function RecordActions({ viewHref, onEdit, onDelete, actions = [], label = "Record actions", triggerClassName = "", triggerIcon }) {
   const items = [
     ...actions,
     ...(viewHref ? [{ label: "View details", href: viewHref, icon: Eye }] : []),
@@ -826,10 +870,10 @@ export function RecordActions({ viewHref, onEdit, onDelete, actions = [], label 
   ];
 
   if (!items.length) return null;
-  return <ActionMenu items={items} label={label} />;
+  return <ActionMenu items={items} label={label} triggerClassName={triggerClassName} triggerIcon={triggerIcon} />;
 }
 
-export function ActionMenu({ items, label = "Actions" }) {
+export function ActionMenu({ items, label = "Actions", triggerClassName = "", triggerIcon: TriggerIcon = EllipsisVertical }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef(null);
@@ -888,13 +932,13 @@ export function ActionMenu({ items, label = "Actions" }) {
       <button
         ref={triggerRef}
         type="button"
-        className={`grid h-11 w-11 place-items-center rounded-xl border bg-white text-[#52615c] transition-colors hover:border-[#97b7aa] hover:bg-[#edf6f1] hover:text-[#143e34] sm:h-[38px] sm:w-[38px] sm:rounded-[11px] ${open ? "border-[#97b7aa] bg-[#edf6f1] text-[#143e34]" : "border-[#cbd6ce]"}`}
+        className={`grid h-11 w-11 place-items-center rounded-xl border bg-white text-[#52615c] transition-colors hover:border-[#97b7aa] hover:bg-[#edf6f1] hover:text-[#143e34] sm:h-[38px] sm:w-[38px] sm:rounded-[11px] ${open ? "border-[#97b7aa] bg-[#edf6f1] text-[#143e34]" : "border-[#cbd6ce]"} ${triggerClassName}`}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <EllipsisVertical />
+        <TriggerIcon />
       </button>
       {open && createPortal(
         <div ref={menuRef} className="fixed z-[1000] grid w-[196px] gap-[3px] rounded-[14px] border border-[#dce4de] bg-white p-[7px] shadow-[0_20px_54px_rgba(18,45,38,0.2)]" role="menu" aria-label={label} style={{ top: position.top, left: position.left }}>
@@ -914,38 +958,44 @@ export function ActionMenu({ items, label = "Actions" }) {
   );
 }
 
-export function DetailGrid({ rows }) {
+export function DetailGrid({ rows, title = "Record information", eyebrow = "Details" }) {
   return (
-    <div className="detailGrid !grid !grid-cols-1 !gap-2 min-[430px]:!grid-cols-2 lg:!grid-cols-3">
-      {rows.filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== "").map(([label, value]) => (
-        <div className="detailItem" key={label}>
-          <span>{label}</span>
-          <b>{value}</b>
-        </div>
-      ))}
-    </div>
+    <section className="min-w-0 rounded-[22px] border border-slate-200/90 bg-white p-4 sm:p-5 lg:p-6">
+      <div className="mb-4">
+        <p className="m-0 text-xs font-bold uppercase tracking-[0.16em] text-teal-700">{eyebrow}</p>
+        <h2 className="mt-1 mb-0 text-xl font-bold text-slate-950">{title}</h2>
+      </div>
+      <div className="!grid !min-w-0 !grid-cols-1 !gap-3 sm:!grid-cols-2 xl:!grid-cols-3">
+        {rows.filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== "").map(([label, value]) => (
+          <div className="detailItem !col-auto !grid !min-h-0 !gap-2 !rounded-2xl !border !border-slate-200/90 !bg-slate-50/60 !p-4 !shadow-none before:!hidden hover:!translate-y-0 hover:!border-slate-200/90 hover:!shadow-none" key={label}>
+            <span className="!m-0 !text-[11px] !font-bold !tracking-[0.14em] !text-slate-500 !uppercase">{label}</span>
+            <b className="!min-w-0 !break-words !text-sm !leading-6 !font-semibold !text-slate-900">{value}</b>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 export function DetailPage({ eyebrow, title, recordId, status, children }) {
   return (
-    <section className="glass panel detailPage !min-w-0 !gap-3 !rounded-[18px] !p-3.5 sm:!gap-4 sm:!p-5">
-      <Title eyebrow={eyebrow} title={title} />
-      {(recordId || status) && (
-        <div className="detailPageHeader">
-          <div>
-            <span>Record overview</span>
-            {recordId && <strong>{recordId}</strong>}
+    <div className="grid min-w-0 gap-4 lg:gap-5">
+      <section className="min-w-0 rounded-[22px] border border-slate-200/90 bg-white p-4 sm:p-5 lg:p-6">
+        <p className="m-0 text-xs font-bold uppercase tracking-[0.16em] text-teal-700">{eyebrow}</p>
+        <div className="mt-2 flex min-w-0 items-start justify-between gap-3 sm:items-center">
+          <div className="min-w-0">
+            <h1 className="m-0 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">{title}</h1>
+            {recordId && <span className="mt-2 inline-flex max-w-full rounded-xl bg-teal-100 px-3 py-1.5 text-sm font-extrabold text-teal-900"><span className="truncate">{recordId}</span></span>}
           </div>
           {status && <Pill>{status}</Pill>}
         </div>
-      )}
+      </section>
       {children}
-    </section>
+    </div>
   );
 }
 
-export function Modal({ title, children, onClose, className = "" }) {
+export function Modal({ title, subtitle, children, onClose, className = "", compact = false }) {
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -955,15 +1005,15 @@ export function Modal({ title, children, onClose, className = "" }) {
   }, []);
 
   return (
-    <div className="modalBackdrop !fixed !inset-0 !z-[100] !grid !place-items-end !overflow-y-auto !overscroll-contain !bg-[#0d1e1a94] !p-0 !backdrop-blur-[5px] sm:!place-items-center sm:!p-5" role="presentation" onMouseDown={onClose}>
-      <section className={`glass modalPanel !max-h-[96dvh] !w-full !max-w-[760px] !min-w-0 !overflow-y-auto !overscroll-contain !rounded-t-[24px] !rounded-b-none !border-0 !bg-white !p-3.5 !pb-[max(1rem,env(safe-area-inset-bottom))] !shadow-[0_28px_80px_rgba(8,28,22,0.28)] sm:!max-h-[92dvh] sm:!rounded-[22px] sm:!p-5 ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="modalHeader !sticky !top-0 !z-[3] !mb-4 !flex !items-center !justify-between !border-b !border-[#dce4de] !bg-white !pb-3">
-          <Title title={title} />
+    <div className={`modalBackdrop !fixed !inset-0 !z-[100] !grid !overflow-hidden !overscroll-contain !bg-[#0d1e1a94] !backdrop-blur-[5px] ${compact ? "!place-items-center !p-3 sm:!p-5" : "!place-items-end !p-0 sm:!place-items-center sm:!p-5"}`} role="presentation" onMouseDown={onClose}>
+      <section className={`glass modalPanel !flex !min-w-0 !flex-col !overflow-hidden !overscroll-contain !border-0 !bg-white !p-0 !shadow-[0_28px_80px_rgba(8,28,22,0.28)] ${compact ? "!h-auto !max-h-[calc(100dvh-24px)] !w-full !max-w-[460px] !rounded-[22px]" : "!h-dvh !max-h-dvh !w-full !max-w-5xl !rounded-none sm:!h-auto sm:!max-h-[90dvh] sm:!w-[calc(100%-32px)] sm:!rounded-[22px]"} ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby="modal-title" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="modalHeader !z-[3] !m-0 !flex !shrink-0 !items-start !justify-between !gap-4 !border-b !border-[#dce4de] !bg-white !px-4 !py-4 sm:!px-5 lg:!px-6">
+          <div id="modal-title" className="min-w-0"><Title title={title} />{subtitle && <p className="mt-1 mb-0 text-sm leading-5 text-[#66746f]">{subtitle}</p>}</div>
           <button type="button" className="closeButton !grid !h-10 !w-10 !place-items-center !rounded-xl !border-0 !bg-[#f1f4f1] !text-[#52615c] hover:!bg-[#e4ebe6]" aria-label="Close modal" onClick={onClose}>
             <X />
           </button>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5 lg:px-6">{children}</div>
       </section>
     </div>
   );
@@ -979,12 +1029,16 @@ export function ConfirmationDialog({
   onCancel,
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
 
   async function confirm() {
     if (confirming) return;
+    setError("");
     setConfirming(true);
     try {
       await onConfirm();
+    } catch (confirmError) {
+      setError(confirmError?.message || "Unable to complete this action.");
     } finally {
       setConfirming(false);
     }
@@ -1001,6 +1055,7 @@ export function ConfirmationDialog({
           <p className="!m-0 !text-sm !leading-6 !text-[#66746f]">{message}</p>
           {details && <b className="!rounded-xl !bg-[#f3f6f3] !px-3 !py-2.5 !text-sm !text-[#1a2825]">{details}</b>}
         </div>
+        {error && <FormAlert>{error}</FormAlert>}
         <div className="confirmActions !grid !grid-cols-1 !gap-2.5 min-[380px]:!grid-cols-2">
           <button type="button" className="secondaryButton" onClick={onCancel} disabled={confirming}>
             <X />
@@ -1034,38 +1089,59 @@ export function TransactionList({
     <section className="glass panel !min-w-0 !rounded-[20px] !border !border-[#dce4de] !bg-white !p-3.5 !shadow-[0_14px_40px_rgba(24,48,41,0.07)] sm:!rounded-[22px] sm:!p-5">
       <Title eyebrow="Transactions" title={title} />
       {rows.length ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-4 grid gap-3 md:gap-0">
+          <div className="hidden grid-cols-[minmax(120px,0.9fr)_minmax(135px,1fr)_minmax(150px,1.25fr)_minmax(95px,0.7fr)_auto] items-center gap-4 border-y border-[#dce4de] bg-[#f5f8f5] px-2 py-2.5 text-[0.62rem] font-extrabold tracking-[0.07em] text-[#74817c] uppercase md:grid">
+            <span>Transaction</span><span>Borrower</span><span>Equipment</span><span>Status</span><span className="sr-only">Actions</span>
+          </div>
           {rows.map((transaction) => {
             const showAction = hasAction && (!canAction || canAction(transaction));
             const productCount = transaction.items?.length || 1;
             return (
-              <article className="group relative grid min-w-0 gap-4 rounded-[18px] border border-[#dce4de] bg-[#fbfcfa] p-4 transition hover:-translate-y-0.5 hover:border-[#bad2c7] hover:shadow-[0_14px_32px_rgba(24,48,41,0.09)]" key={transaction.id}>
-                <div className="flex min-w-0 items-start justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <span className="block truncate text-[0.67rem] font-extrabold tracking-[0.09em] text-[#217a67] uppercase">{transaction.transactionId}</span>
-                    <strong className="mt-1 block truncate text-base text-[#1a2825]">{transaction.borrowerName}</strong>
-                    <small className="block truncate text-xs text-[#74817c]">{transaction.borrowerPhone || "No phone recorded"}</small>
+              <article className="group relative min-w-0 rounded-[18px] border border-[#dce4de] bg-[#fbfcfa] p-4 transition hover:border-[#bad2c7] md:grid md:grid-cols-[minmax(120px,0.9fr)_minmax(135px,1fr)_minmax(150px,1.25fr)_minmax(95px,0.7fr)_auto] md:items-center md:gap-4 md:rounded-none md:border-x-0 md:border-t-0 md:bg-white md:px-2 md:py-3.5 md:hover:bg-[#f8fbf9]" key={transaction.id}>
+                <div className="md:hidden">
+                  <div className="flex min-w-0 items-start justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <span className="block truncate text-[0.67rem] font-extrabold tracking-[0.09em] text-[#217a67] uppercase">{transaction.transactionId}</span>
+                      <strong className="mt-1 block truncate text-base text-[#1a2825]">{transaction.borrowerName}</strong>
+                      <small className="block truncate text-xs text-[#74817c]">{transaction.borrowerPhone || "No phone recorded"}</small>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5 min-[380px]:flex-row min-[380px]:items-center">
+                      <Pill>{transaction.status}</Pill>
+                      {hasRowActions && (
+                        <RecordActions
+                          viewHref={getViewHref?.(transaction)}
+                          onEdit={onEdit ? () => onEdit(transaction) : undefined}
+                          onDelete={onDelete ? () => onDelete(transaction) : undefined}
+                          actions={showAction ? [{ label: actionLabel, icon: Check, onSelect: () => onAction(transaction) }] : []}
+                          label={`Actions for ${transaction.transactionId}`}
+                        />
+                      )}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5 min-[380px]:flex-row min-[380px]:items-center">
-                    <Pill>{transaction.status}</Pill>
-                    {hasRowActions && (
-                      <RecordActions
-                        viewHref={getViewHref?.(transaction)}
-                        onEdit={onEdit ? () => onEdit(transaction) : undefined}
-                        onDelete={onDelete ? () => onDelete(transaction) : undefined}
-                        actions={showAction ? [{ label: actionLabel, icon: Check, onSelect: () => onAction(transaction) }] : []}
-                        label={`Actions for ${transaction.transactionId}`}
-                      />
-                    )}
+                  <div className="mt-4 rounded-2xl border border-[#e3e9e4] bg-white px-3.5 py-3">
+                    <span className="block truncate text-sm font-bold text-[#273833]">{transaction.equipmentName}</span>
+                    <span className="mt-1 block truncate text-xs text-[#74817c]">{transaction.inventoryCode}{productCount > 1 ? ` + ${productCount - 1} more` : ""}</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#e3e9e4] pt-3 text-xs">
+                    <span className="grid gap-1 text-[#74817c]">Issued <b className="truncate font-bold text-[#34453f]">{formatDate(transaction.transactionDate)}</b></span>
+                    <span className="grid gap-1 text-[#74817c]">Returned <b className="truncate font-bold text-[#34453f]">{formatDate(transaction.returnDate) || "Pending"}</b></span>
                   </div>
                 </div>
-                <div className="rounded-2xl border border-[#e3e9e4] bg-white px-3.5 py-3">
-                  <span className="block truncate text-sm font-bold text-[#273833]">{transaction.equipmentName}</span>
-                  <span className="mt-1 block truncate text-xs text-[#74817c]">{transaction.inventoryCode}{productCount > 1 ? ` + ${productCount - 1} more` : ""}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 border-t border-[#e3e9e4] pt-3 text-xs">
-                  <span className="grid gap-1 text-[#74817c]">Issued <b className="truncate font-bold text-[#34453f]">{formatDate(transaction.transactionDate)}</b></span>
-                  <span className="grid gap-1 text-[#74817c]">Returned <b className="truncate font-bold text-[#34453f]">{formatDate(transaction.returnDate) || "Pending"}</b></span>
+
+                <div className="hidden min-w-0 md:block"><b className="block truncate text-sm text-[#1a2825]">{transaction.transactionId}</b><span className="mt-1 block truncate text-xs text-[#74817c]">{formatDate(transaction.transactionDate)}</span></div>
+                <div className="hidden min-w-0 md:block"><b className="block truncate text-sm text-[#273833]">{transaction.borrowerName}</b><span className="mt-1 block truncate text-xs text-[#74817c]">{transaction.borrowerPhone || "No phone"}</span></div>
+                <div className="hidden min-w-0 md:block"><b className="block truncate text-sm text-[#273833]">{transaction.equipmentName}</b><span className="mt-1 block truncate text-xs text-[#74817c]">{transaction.inventoryCode}{productCount > 1 ? ` + ${productCount - 1} more` : ""}</span></div>
+                <div className="hidden min-w-0 md:block"><Pill>{transaction.status}</Pill><span className="mt-1.5 block truncate text-[0.68rem] text-[#74817c]">{formatDate(transaction.returnDate) || "Pending return"}</span></div>
+                <div className="hidden md:block">
+                  {hasRowActions && (
+                    <RecordActions
+                      viewHref={getViewHref?.(transaction)}
+                      onEdit={onEdit ? () => onEdit(transaction) : undefined}
+                      onDelete={onDelete ? () => onDelete(transaction) : undefined}
+                      actions={showAction ? [{ label: actionLabel, icon: Check, onSelect: () => onAction(transaction) }] : []}
+                      label={`Actions for ${transaction.transactionId}`}
+                    />
+                  )}
                 </div>
               </article>
             );

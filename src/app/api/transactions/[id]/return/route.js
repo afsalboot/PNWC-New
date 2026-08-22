@@ -48,12 +48,13 @@ export async function PATCH(request, { params }) {
   }
   const returnDate = payload.returnDate ? new Date(payload.returnDate) : new Date();
   const receivedBy = authUser.name;
-  transaction.returnEvents.push({ items: requestedItems, returnDate, receivedBy, remarks: payload.remarks || "" });
+  transaction.returnEvents.push({ items: requestedItems, returnDate, receivedBy, receivedByUserId: authUser.id, remarks: payload.remarks || "" });
   transaction.status = [...remainingById.values()].every((quantity) => quantity === 0) ? "returned" : "partial";
   transaction.dateReturned = returnDate;
   transaction.returnDate = returnDate;
   transaction.returnCondition = requestedItems.every((item) => item.condition === "Repair Needed") ? "Repair Needed" : requestedItems[requestedItems.length - 1].condition;
   transaction.receivedBy = receivedBy;
+  transaction.receivedByUserId = authUser.id;
   transaction.notes = payload.remarks || transaction.notes;
   await transaction.save();
 

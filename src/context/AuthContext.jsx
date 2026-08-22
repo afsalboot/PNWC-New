@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 export const AuthContext = createContext(null);
 
-const authPaths = ["/login", "/signup"];
+const authPaths = ["/login", "/account-access", "/signup"];
 
 export function AuthProvider({ children }) {
   const router = useRouter();

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, PackageOpen } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, PackageOpen } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { IssueModal } from "@/components/app/IssueModal";
 import { api, conditions, filterRows } from "@/components/app/constants";
@@ -18,6 +18,7 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ status: "", issuedBy: "", from: "", to: "" });
   const [issueModalOpen, setIssueModalOpen] = useState(false);
+  const [lendSuccess, setLendSuccess] = useState(null);
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [editingTransaction, setEditingTransaction] = useState(null);
   const [deletingTransaction, setDeletingTransaction] = useState(null);
@@ -47,8 +48,10 @@ export default function TransactionsPage() {
     return () => window.removeEventListener("openIssueEquipment", openIssueEquipment);
   }, []);
 
-  async function refreshAfterSave(successMessage) {
-    setMessage(successMessage);
+  async function refreshAfterSave(createdTransaction) {
+    setIssueModalOpen(false);
+    setLendSuccess(createdTransaction);
+    setMessage("Equipment lent and equipment status updated.");
     await loadData();
   }
 
@@ -138,6 +141,7 @@ export default function TransactionsPage() {
       />
 
       {issueModalOpen && <IssueModal borrowers={borrowers} equipment={equipment} onClose={() => setIssueModalOpen(false)} onSaved={refreshAfterSave} />}
+      {lendSuccess && <LendSuccessModal transaction={lendSuccess} onClose={() => setLendSuccess(null)} />}
       {deletingTransaction && (
         <ConfirmationDialog
           eyebrow="Transaction module"
@@ -150,30 +154,33 @@ export default function TransactionsPage() {
         />
       )}
       {selectedTransaction && (
-        <Modal className="receiveModal !max-w-[840px]" eyebrow="Return module" title="Receive equipment" onClose={() => setSelectedTransaction(null)}>
+        <Modal className="receiveModal sm:!max-w-[960px]" title="Receive Equipment" subtitle="Select the equipment being returned." onClose={() => setSelectedTransaction(null)}>
           <AsyncForm className="formGrid !grid !grid-cols-1 !gap-4 sm:!grid-cols-2" onSubmit={completeReturn}>
-            <div className="returnSummary span2 !grid !gap-1 !rounded-2xl !border !border-[#cfe1d7] !bg-[#eff7f2] !p-4">
+            <div className="returnSummary span2 !grid !gap-1 !rounded-2xl !border !border-[#cfe1d7] !border-l-4 !border-l-[#217a67] !bg-[#f5faf7] !p-4 !shadow-none">
               <b>{selectedTransaction.transactionId}</b>
-              <span>{selectedTransaction.borrowerName} - choose products to return now</span>
+              <span>{selectedTransaction.borrowerName} · {getRemainingItems(selectedTransaction).reduce((sum, item) => sum + Number(item.quantity || 0), 0)} items remaining</span>
             </div>
-            <div className="returnLines span2 !grid !gap-3">
-              <div className="productLinesHeader"><div><span>Products ready to return</span><small>Choose one product or complete the full return.</small></div><button type="button" className="selectAllReturnButton" onClick={() => setReturnForm((form) => ({ ...form, items: form.items.map((item) => ({ ...item, selected: !form.items.every((row) => row.selected) })) }))}>{returnForm.items.every((item) => item.selected) ? "Clear all" : "Select all"}</button></div>
+            <div className="returnLines span2 !grid !gap-3 !rounded-2xl !border !border-[#dce4de] !bg-[#fafbf9] !p-3 sm:!p-4">
+              <div className="productLinesHeader"><div><span>Products to return</span><small>Select the products being returned.</small></div><button type="button" className="selectAllReturnButton !min-h-9 !rounded-lg !px-3" onClick={() => setReturnForm((form) => ({ ...form, items: form.items.map((item) => ({ ...item, selected: !form.items.every((row) => row.selected) })) }))}>{returnForm.items.every((item) => item.selected) ? "Clear all" : "Select all"}</button></div>
               {getRemainingItems(selectedTransaction).map((item) => {
                 const formItem = returnForm.items.find((row) => row.equipmentId === item.equipmentId) || { selected: false, quantity: item.quantity };
                 return (
-                  <label className={`returnLine${formItem.selected ? " selected" : ""}`} key={item.equipmentId}>
+                  <label className={`returnLine${formItem.selected ? " selected" : ""} !grid !grid-cols-[24px_minmax(0,1fr)] !gap-3 !rounded-xl !p-3 sm:!grid-cols-[24px_minmax(0,1fr)_90px]`} key={item.equipmentId}>
                     <input className="returnCheck" type="checkbox" checked={Boolean(formItem.selected)} onChange={(event) => setReturnForm((form) => ({ ...form, items: form.items.map((row) => row.equipmentId === item.equipmentId ? { ...row, selected: event.target.checked } : row) }))} />
                     <span><b>{item.equipmentName}</b><small>{item.inventoryCode} - {item.quantity} remaining</small></span>
-                    <input min="1" max={item.quantity} type="number" value={formItem.quantity} disabled={!formItem.selected} onChange={(event) => setReturnForm((form) => ({ ...form, items: form.items.map((row) => row.equipmentId === item.equipmentId ? { ...row, quantity: event.target.value } : row) }))} />
+                    <input className="!col-span-2 !min-h-11 !w-full !rounded-xl !border-[#cbd6ce] !bg-white !px-3 !text-left sm:!col-span-1 sm:!text-center" aria-label={`Return quantity for ${item.equipmentName}`} min="1" max={item.quantity} type="number" value={formItem.quantity} disabled={!formItem.selected} onChange={(event) => setReturnForm((form) => ({ ...form, items: form.items.map((row) => row.equipmentId === item.equipmentId ? { ...row, quantity: event.target.value } : row) }))} />
                   </label>
                 );
               })}
             </div>
             <Field label="Condition" value={returnForm.condition} onChange={(value) => setReturnForm((form) => ({ ...form, condition: value }))} options={conditions} />
-            <div className="field"><span>Received By</span><div className="readonlyField accountReadOnly"><span>{user?.name || "Logged-in user"}</span></div></div>
+            <div className="field"><span>Received By</span><div className="readonlyField accountReadOnly !flex !min-h-11 !items-center !rounded-xl !border-[#dce4de] !bg-[#f1f4f1] !px-3"><span>{user?.name || "Logged-in user"}</span></div></div>
             <Field label="Return Date" type="date" value={returnForm.returnDate} onChange={(value) => setReturnForm((form) => ({ ...form, returnDate: value }))} required />
-            <TextArea label="Remarks" value={returnForm.remarks} onChange={(value) => setReturnForm((form) => ({ ...form, remarks: value }))} />
-            <LoadingButton className="primaryButton span2">Submit Return</LoadingButton>
+            <TextArea label="Remarks · Optional" placeholder="Add return notes, damage details, or other remarks..." value={returnForm.remarks} onChange={(value) => setReturnForm((form) => ({ ...form, remarks: value }))} />
+            <div className="span2 sticky -bottom-4 z-10 -mx-4 mt-1 flex flex-col-reverse gap-2 border-t border-[#dce4de] bg-white px-4 pt-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:-bottom-5 sm:-mx-5 sm:flex-row sm:justify-end sm:px-5 lg:-bottom-6 lg:-mx-6 lg:px-6">
+              <button type="button" className="secondaryButton !min-h-11 !justify-center !rounded-xl sm:!w-auto" onClick={() => setSelectedTransaction(null)}>Cancel</button>
+              <LoadingButton className="primaryButton !min-h-11 !justify-center !rounded-xl sm:!w-auto">Submit Return</LoadingButton>
+            </div>
           </AsyncForm>
         </Modal>
       )}
@@ -194,6 +201,41 @@ export default function TransactionsPage() {
         </Modal>
       )}
     </AppLayout>
+  );
+}
+
+function LendSuccessModal({ transaction, onClose }) {
+  const productCount = transaction.items?.length || 1;
+  const totalQuantity = transaction.items?.reduce((sum, item) => sum + Number(item.quantity || 1), 0) || Number(transaction.quantity || 1);
+
+  return (
+    <Modal compact title="Lending complete" subtitle="The transaction and inventory were updated successfully." onClose={onClose}>
+      <div className="grid justify-items-center gap-5 py-2 text-center sm:py-3">
+        <div className="relative grid size-20 place-items-center">
+          <span className="absolute inset-1 rounded-full bg-[#bde7d4] opacity-50 animate-[ping_900ms_ease-out_1]" aria-hidden="true" />
+          <span className="relative grid size-16 place-items-center rounded-full bg-[#d9eee4] text-[#176453] shadow-[0_10px_28px_rgba(23,100,83,0.2)]">
+            <Check className="h-8 w-8 stroke-[3] animate-[bounce_650ms_ease-out_1]" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div>
+          <h2 className="m-0 text-xl font-extrabold tracking-tight text-[#1a2825]">Equipment lent successfully</h2>
+          <p className="mt-2 mb-0 text-sm leading-6 text-[#66746f]">The lending record is ready and the available equipment stock has been adjusted.</p>
+        </div>
+
+        <div className="grid w-full grid-cols-2 gap-2 rounded-2xl border border-[#dce4de] bg-[#f8faf8] p-3 text-left">
+          <div className="min-w-0 rounded-xl bg-white px-3 py-2.5"><span className="block text-[0.65rem] font-extrabold tracking-wide text-[#74817c] uppercase">Transaction</span><b className="mt-1 block truncate text-sm text-[#1a2825]">{transaction.transactionId}</b></div>
+          <div className="min-w-0 rounded-xl bg-white px-3 py-2.5"><span className="block text-[0.65rem] font-extrabold tracking-wide text-[#74817c] uppercase">Borrower</span><b className="mt-1 block truncate text-sm text-[#1a2825]">{transaction.borrowerName || "Borrower"}</b></div>
+          <div className="min-w-0 rounded-xl bg-white px-3 py-2.5"><span className="block text-[0.65rem] font-extrabold tracking-wide text-[#74817c] uppercase">Products</span><b className="mt-1 block text-sm text-[#1a2825]">{productCount}</b></div>
+          <div className="min-w-0 rounded-xl bg-white px-3 py-2.5"><span className="block text-[0.65rem] font-extrabold tracking-wide text-[#74817c] uppercase">Total quantity</span><b className="mt-1 block text-sm text-[#1a2825]">{totalQuantity}</b></div>
+        </div>
+
+        <div className="grid w-full gap-2 sm:grid-cols-2">
+          <button type="button" className="secondaryButton !min-h-11 !justify-center !rounded-xl" onClick={onClose}>Done</button>
+          <Link className="primaryButton !min-h-11 !justify-center !rounded-xl no-underline" href={`/transactions/${transaction.id}`} onClick={onClose}>View transaction <ArrowRight className="h-4 w-4" /></Link>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

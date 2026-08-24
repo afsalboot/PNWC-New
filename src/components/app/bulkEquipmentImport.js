@@ -1,4 +1,5 @@
-import * as XLSX from "xlsx";
+import { readSheet } from "read-excel-file/browser";
+import writeExcelFile from "write-excel-file/browser";
 import { categories, conditions } from "./constants";
 
 export const equipmentImportStorageKey = "pnwcBulkEquipmentImport";
@@ -58,11 +59,25 @@ export function autoMapHeaders(headers) {
   }, {});
 }
 
-export function parseWorkbookRows(workbook) {
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-  const headers = rows.length ? Object.keys(rows[0]) : [];
-  return { headers, rows };
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_ROWS = 2_000;
+const MAX_IMPORT_COLUMNS = 50;
+
+export async function parseSpreadsheetFile(file) {
+  if (file.size > MAX_IMPORT_BYTES) throw new Error("Import files must be 5MB or smaller.");
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (extension === "csv") return parseCsvRows(await file.text());
+  if (extension !== "xlsx") throw new Error("Only CSV and XLSX files are supported.");
+
+  const matrix = await readSheet(await file.arrayBuffer());
+  if (matrix.length > MAX_IMPORT_ROWS + 1 || matrix.some((row) => row.length > MAX_IMPORT_COLUMNS)) {
+    throw new Error(`Import files are limited to ${MAX_IMPORT_ROWS} rows and ${MAX_IMPORT_COLUMNS} columns.`);
+  }
+  const headers = (matrix.shift() || []).map((value) => safeCellText(value));
+  const rows = matrix.filter((row) => row.some((value) => safeCellText(value) !== "")).map((row) => Object.fromEntries(
+    headers.filter(Boolean).map((header, index) => [header, safeCellText(row[index])]),
+  ));
+  return { headers: headers.filter(Boolean), rows };
 }
 
 export function mapRowToEquipment(row, mapping) {
@@ -90,15 +105,21 @@ export function mapRowToEquipment(row, mapping) {
 }
 
 export function createSampleCsv() {
-  return XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(sampleRows, { header: equipmentTemplateFields }));
+  return [
+    equipmentTemplateFields,
+    ...sampleRows.map((row) => equipmentTemplateFields.map((field) => row[field] ?? "")),
+  ].map((row) => row.map(escapeCsvCell).join(",")).join("\r\n");
 }
 
-export function createSampleExcelBlob() {
-  const worksheet = XLSX.utils.json_to_sheet(sampleRows, { header: equipmentTemplateFields });
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Equipment");
-  const data = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-  return new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+export async function createSampleExcelBlob() {
+  const data = [
+    equipmentTemplateFields.map((value) => ({ value, type: String, fontWeight: "bold" })),
+    ...sampleRows.map((row) => equipmentTemplateFields.map((field) => ({
+      value: row[field] ?? "",
+      type: typeof row[field] === "number" ? Number : String,
+    }))),
+  ];
+  return writeExcelFile(data).toBlob();
 }
 
 export function normalizeKey(key) {
@@ -118,9 +139,70 @@ function pickAllowed(value, allowedValues, fallback) {
 function formatDateValue(value) {
   if (!value) return "";
   if (typeof value === "number") {
-    const parsed = XLSX.SSF.parse_date_code(value);
-    if (!parsed) return "";
-    return `${parsed.y}-${String(parsed.m).padStart(2, "0")}-${String(parsed.d).padStart(2, "0")}`;
+    const parsed = new Date(Math.round((value - 25569) * 86400 * 1000));
+    return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
   }
   return String(value).trim();
+}
+
+function parseCsvRows(text) {
+  const matrix = [];
+  let row = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        value += character;
+      }
+    } else if (character === '"') {
+      quoted = true;
+    } else if (character === ",") {
+      row.push(value);
+      value = "";
+    } else if (character === "\n") {
+      row.push(value.replace(/\r$/, ""));
+      matrix.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += character;
+    }
+    if (matrix.length > MAX_IMPORT_ROWS + 1 || row.length > MAX_IMPORT_COLUMNS) {
+      throw new Error(`Import files are limited to ${MAX_IMPORT_ROWS} rows and ${MAX_IMPORT_COLUMNS} columns.`);
+    }
+  }
+  if (value || row.length) {
+    row.push(value.replace(/\r$/, ""));
+    matrix.push(row);
+  }
+  const headers = (matrix.shift() || []).map((header) => String(header).trim()).slice(0, MAX_IMPORT_COLUMNS);
+  const rows = matrix.filter((values) => values.some((entry) => entry !== "")).map((values) => Object.fromEntries(
+    headers.filter(Boolean).map((header, index) => [header, String(values[index] ?? "")]),
+  ));
+  return { headers: headers.filter(Boolean), rows };
+}
+
+function safeCellText(value) {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === "object") {
+    if (Object.prototype.hasOwnProperty.call(value, "result")) return safeCellText(value.result);
+    if (Array.isArray(value.richText)) return value.richText.map((part) => part.text || "").join("").slice(0, 2_000);
+    if (typeof value.text === "string") return value.text.slice(0, 2_000);
+    return "";
+  }
+  return String(value).slice(0, 2_000);
+}
+
+function escapeCsvCell(value) {
+  const textValue = String(value ?? "");
+  const formulaSafeValue = /^[=+\-@]/.test(textValue) ? `'${textValue}` : textValue;
+  return /[",\r\n]/.test(formulaSafeValue) ? `"${formulaSafeValue.replace(/"/g, '""')}"` : formulaSafeValue;
 }

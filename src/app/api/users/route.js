@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import connectMongoDB from "@/server/lib/mongodb";
 import { getAuthUser, requireRole } from "@/server/lib/auth";
 import User from "@/server/models/User";
+import Session from "@/server/models/Session";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { parseJson, userCreateSchema, userDeleteSchema, userRoleSchema } from "@/server/utils/requestValidation";
 
 const USER_ROLES = ["super_admin", "manager", "volunteer"];
 
@@ -16,7 +19,11 @@ export async function POST(request) {
     return NextResponse.json({ message: "Only a super admin can create volunteer accounts" }, { status: 403 });
   }
 
-  const payload = await request.json().catch(() => ({}));
+  const limited = await mutationRateLimit(request, authUser, "users:create", { limit: 20 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, userCreateSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const name = String(payload.name || "").trim();
   const username = String(payload.username || "").trim().toLowerCase();
   const password = String(payload.password || "");
@@ -57,7 +64,7 @@ export async function POST(request) {
   }, { status: 201 });
 }
 
-export async function GET() {
+export async function GET(request) {
   await connectMongoDB();
   const authUser = await getAuthUser();
   if (!authUser) {
@@ -66,6 +73,8 @@ export async function GET() {
   if (!requireRole(authUser, ["super_admin"])) {
     return NextResponse.json({ message: "Super admin access required" }, { status: 403 });
   }
+  const limited = await mutationRateLimit(request, authUser, "users:read", { limit: 120 });
+  if (limited) return limited;
   const users = await User.find().sort({ createdAt: -1 }).select("-password").lean();
   return NextResponse.json(
     users.map((user) => ({
@@ -91,7 +100,11 @@ export async function PATCH(request) {
     return NextResponse.json({ message: "Super admin access required" }, { status: 403 });
   }
 
-  const payload = await request.json().catch(() => ({}));
+  const limited = await mutationRateLimit(request, authUser, "users:update", { limit: 30 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, userRoleSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const userId = String(payload.id || "");
   const role = String(payload.role || "");
 
@@ -116,6 +129,7 @@ export async function PATCH(request) {
 
   user.role = role;
   await user.save();
+  await Session.deleteMany({ userId: user._id });
 
   return NextResponse.json({
     id: user._id.toString(),
@@ -139,7 +153,11 @@ export async function DELETE(request) {
     return NextResponse.json({ message: "Super admin access required" }, { status: 403 });
   }
 
-  const payload = await request.json().catch(() => ({}));
+  const limited = await mutationRateLimit(request, authUser, "users:delete", { limit: 20 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, userDeleteSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const userId = String(payload.id || "");
   if (!userId) {
     return NextResponse.json({ message: "User is required" }, { status: 400 });
@@ -157,5 +175,6 @@ export async function DELETE(request) {
   }
 
   await User.deleteOne({ _id: user._id });
+  await Session.deleteMany({ userId: user._id });
   return NextResponse.json({ ok: true });
 }

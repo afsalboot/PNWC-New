@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import connectMongoDB from "@/server/lib/mongodb";
-import ActivityLog from "@/server/models/ActivityLog";
 import Equipment from "@/server/models/Equipment";
 import Transaction from "@/server/models/Transaction";
-import { getAuthUser } from "@/server/lib/auth";
+import { getAuthUser, requireRole } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { parseJson, transactionUpdateSchema, validateRouteId } from "@/server/utils/requestValidation";
 
 function cleanTransaction(transaction) {
   const borrower = transaction.borrower || transaction.borrowerId || {};
@@ -65,7 +67,10 @@ export async function GET(_request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  const limited = await mutationRateLimit(_request, authUser, "transactions:read", { limit: 180 });
+  if (limited) return limited;
   const { id } = await params;
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid transaction identifier" }, { status: 400 });
   const transaction = await findTransaction(id).populate("borrower").populate("equipment").populate("borrowerId").populate("equipmentId").populate("items.equipment").populate("items.equipmentId").lean();
   if (!transaction) {
     return NextResponse.json({ message: "Transaction not found" }, { status: 404 });
@@ -79,8 +84,16 @@ export async function PATCH(request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(request, authUser, "transactions:update");
+  if (limited) return limited;
   const { id } = await params;
-  const payload = await request.json();
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid transaction identifier" }, { status: 400 });
+  const parsed = await parseJson(request, transactionUpdateSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const transaction = await findTransaction(id);
   if (!transaction) {
     return NextResponse.json({ message: "Transaction not found" }, { status: 404 });
@@ -125,14 +138,12 @@ export async function PATCH(request, { params }) {
     transaction.quantity = Number(payload.quantity || transaction.quantity || 1);
   }
   transaction.notes = payload.notes || payload.remarks || "";
-  transaction.issuedBy = payload.issuedBy || transaction.issuedBy || "";
-  transaction.receivedBy = payload.receivedBy || transaction.receivedBy || "";
   transaction.returnCondition = payload.returnCondition || transaction.returnCondition || "";
   await transaction.save();
 
-  await ActivityLog.create({
-    action: `Updated transaction ${transaction.code || transaction.transactionId}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "transaction.updated",
+    user: authUser,
     entityType: "transaction",
     entityId: transaction.code || transaction.transactionId,
   });
@@ -147,7 +158,13 @@ export async function DELETE(_request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(_request, authUser, "transactions:delete", { limit: 30 });
+  if (limited) return limited;
   const { id } = await params;
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid transaction identifier" }, { status: 400 });
   const transaction = await findTransaction(id);
   if (!transaction) {
     return NextResponse.json({ message: "Transaction not found" }, { status: 404 });
@@ -168,9 +185,9 @@ export async function DELETE(_request, { params }) {
   }
   const code = transaction.code || transaction.transactionId;
   await transaction.deleteOne();
-  await ActivityLog.create({
-    action: `Deleted transaction ${code}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "transaction.deleted",
+    user: authUser,
     entityType: "transaction",
     entityId: code,
   });

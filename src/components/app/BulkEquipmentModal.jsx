@@ -5,13 +5,12 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Download, TriangleAlert, Upload } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
-import * as XLSX from "xlsx";
 import {
   autoMapHeaders,
   createSampleCsv,
   createSampleExcelBlob,
   equipmentImportStorageKey,
-  parseWorkbookRows,
+  parseSpreadsheetFile,
 } from "./bulkEquipmentImport";
 import { LoadingButton, Modal } from "./ui";
 
@@ -32,9 +31,7 @@ export function BulkEquipmentModal({ onClose }) {
     setStatus("reading");
 
     try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
-      const { headers, rows } = parseWorkbookRows(workbook);
+      const { headers, rows } = await parseSpreadsheetFile(file);
       if (!rows.length) {
         throw new Error("No equipment rows found in this file.");
       }
@@ -69,7 +66,7 @@ export function BulkEquipmentModal({ onClose }) {
   async function downloadSampleExcel() {
     setDownloading("excel");
     try {
-      await downloadFile(createSampleExcelBlob(), "pnwc-equipment-sample.xlsx", setDownloadMessage);
+      await downloadFile(await createSampleExcelBlob(), "pnwc-equipment-sample.xlsx", setDownloadMessage);
     } finally {
       setDownloading("");
     }
@@ -82,7 +79,7 @@ export function BulkEquipmentModal({ onClose }) {
           <Upload />
           <strong>{fileName || "Upload CSV or Excel file"}</strong>
           <p>After upload, continue to field mapping so each file column matches the equipment fields.</p>
-          <input type="file" accept=".csv,.xls,.xlsx" onChange={(event) => parseFile(event.target.files?.[0])} />
+          <input type="file" accept=".csv,.xlsx" onChange={(event) => parseFile(event.target.files?.[0])} />
         </div>
 
         <div className="bulkTemplateActions !grid !grid-cols-1 !gap-2 min-[380px]:!grid-cols-2">

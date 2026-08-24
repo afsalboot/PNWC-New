@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import connectMongoDB from "@/server/lib/mongodb";
 import Equipment from "@/server/models/Equipment";
 import Transaction from "@/server/models/Transaction";
-import ActivityLog from "@/server/models/ActivityLog";
 import { getAuthUser } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { parseJson, transactionReturnSchema } from "@/server/utils/requestValidation";
 
 export async function PATCH(request, { params }) {
   await connectMongoDB();
@@ -11,8 +13,13 @@ export async function PATCH(request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
-  const payload = await request.json();
+  const limited = await mutationRateLimit(request, authUser, "transactions:return", { limit: 60 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, transactionReturnSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const { id } = await params;
+  if (!/^[a-f\d]{24}$/i.test(id)) return NextResponse.json({ message: "Invalid transaction identifier" }, { status: 400 });
   const transaction = await Transaction.findById(id).populate("equipment").populate("equipmentId").populate("items.equipment").populate("items.equipmentId");
 
   if (!transaction || !["active", "partial"].includes(transaction.status?.toLowerCase())) {
@@ -72,9 +79,9 @@ export async function PATCH(request, { params }) {
     });
   }
 
-  await ActivityLog.create({
-    action: `Returned ${requestedItems.length} product line(s) for ${transaction.code || transaction.transactionId}`,
-    actor: receivedBy,
+  await recordActivity({
+    action: "transaction.returned",
+    user: authUser,
     entityType: "transaction",
     entityId: transaction.code || transaction.transactionId,
   });

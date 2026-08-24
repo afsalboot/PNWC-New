@@ -4,9 +4,15 @@ import Borrower from "@/server/models/Borrower";
 import Equipment from "@/server/models/Equipment";
 import Transaction from "@/server/models/Transaction";
 import User from "@/server/models/User";
+import { getAuthUser } from "@/server/lib/auth";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
 
-export async function GET() {
+export async function GET(request) {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) return NextResponse.json({ message: "Login required" }, { status: 401 });
+  const limited = await mutationRateLimit(request, authUser, "dashboard:read", { limit: 180 });
+  if (limited) return limited;
   const [
     totalEquipment,
     availableEquipment,

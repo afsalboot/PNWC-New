@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { config } from "dotenv";
 import path from "path";
 
-config({ path: path.join(process.cwd(), ".local.env") });
+config({ path: path.join(process.cwd(), ".local.env"), quiet: true });
 
 const MONGO_URI = process.env.MONGO_URI;
 

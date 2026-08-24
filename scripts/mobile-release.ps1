@@ -8,6 +8,11 @@ if (-not $env:CAP_SERVER_URL -or -not $env:CAP_SERVER_URL.Trim()) {
     throw "Set CAP_SERVER_URL to the live PNWC web app URL before building the mobile release."
 }
 
+$releaseServerUri = [Uri]$env:CAP_SERVER_URL.Trim()
+if ($releaseServerUri.Scheme -ne "https") {
+    throw "CAP_SERVER_URL must use HTTPS for a release build."
+}
+
 $keystorePath = "C:\Users\User\release-key.jks"
 if (-not (Test-Path -LiteralPath $keystorePath)) {
     throw "Release keystore was not found at $keystorePath."

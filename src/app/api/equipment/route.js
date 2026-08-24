@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import connectMongoDB from "@/server/lib/mongodb";
 import Equipment from "@/server/models/Equipment";
-import ActivityLog from "@/server/models/ActivityLog";
 import { generateInventoryCode } from "@/server/utils/inventoryCode";
-import { getAuthUser } from "@/server/lib/auth";
+import { getAuthUser, requireRole } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { equipmentSchema, parseJson } from "@/server/utils/requestValidation";
 
 function getAvailableStock(equipment) {
   return Number(equipment.availableQuantity ?? equipment.availableStock ?? 0);
@@ -42,8 +44,12 @@ function cleanEquipment(equipment) {
   };
 }
 
-export async function GET() {
+export async function GET(request) {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) return NextResponse.json({ message: "Login required" }, { status: 401 });
+  const limited = await mutationRateLimit(request, authUser, "equipment:read", { limit: 180 });
+  if (limited) return limited;
   const equipment = await Equipment.find().sort({ createdAt: -1 }).lean();
   return NextResponse.json(equipment.map(cleanEquipment));
 }
@@ -54,7 +60,14 @@ export async function POST(request) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
-  const payload = await request.json();
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(request, authUser, "equipment:create", { limit: 60 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, equipmentSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const count = await Equipment.countDocuments();
   const totalStock = Number(payload.totalStock || payload.quantity || 1);
   const availableStock = Number(payload.availableStock ?? (payload.status === "Available" ? totalStock : 0));
@@ -77,9 +90,9 @@ export async function POST(request) {
     donationDate: payload.donationDate || undefined,
     donorName: payload.donorName || "",
   });
-  await ActivityLog.create({
-    action: `Added equipment ${equipment.code}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "equipment.created",
+    user: authUser,
     entityType: "equipment",
     entityId: equipment.code,
   });

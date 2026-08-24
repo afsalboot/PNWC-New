@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import connectMongoDB from "@/server/lib/mongodb";
 import Borrower from "@/server/models/Borrower";
-import ActivityLog from "@/server/models/ActivityLog";
 import { getAuthUser } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { borrowerSchema, parseJson } from "@/server/utils/requestValidation";
 
 function buildAddress(borrower) {
   return borrower.address || [borrower.addressLine1, borrower.addressLine2, borrower.city, borrower.state, borrower.pincode]
@@ -33,8 +35,12 @@ function cleanBorrower(borrower) {
   };
 }
 
-export async function GET() {
+export async function GET(request) {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) return NextResponse.json({ message: "Login required" }, { status: 401 });
+  const limited = await mutationRateLimit(request, authUser, "borrowers:read", { limit: 180 });
+  if (limited) return limited;
   const borrowers = await Borrower.find().sort({ createdAt: -1 }).lean();
   return NextResponse.json(borrowers.map(cleanBorrower));
 }
@@ -45,7 +51,11 @@ export async function POST(request) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
-  const payload = await request.json();
+  const limited = await mutationRateLimit(request, authUser, "borrowers:create", { limit: 30 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, borrowerSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const count = await Borrower.countDocuments();
   const code = payload.code || payload.borrowerId || `BR-${String(count + 1).padStart(6, "0")}`;
   const existingBorrower = await Borrower.findOne({
@@ -57,7 +67,7 @@ export async function POST(request) {
   }).lean();
 
   if (existingBorrower) {
-    return NextResponse.json(cleanBorrower(existingBorrower));
+    return NextResponse.json({ message: "A borrower with this code or phone already exists" }, { status: 409 });
   }
 
   const addressLine1 = payload.addressLine1 || payload.address || "";
@@ -86,16 +96,14 @@ export async function POST(request) {
       const duplicateBorrower = await Borrower.findOne({
         $or: [{ code: duplicateValue }, { borrowerId: duplicateValue }, { phone: duplicateValue }],
       }).lean();
-      if (duplicateBorrower) {
-        return NextResponse.json(cleanBorrower(duplicateBorrower));
-      }
+      if (duplicateBorrower) return NextResponse.json({ message: "A borrower with this code or phone already exists" }, { status: 409 });
       return NextResponse.json({ message: `Borrower ${duplicateValue} already exists` }, { status: 409 });
     }
     throw error;
   }
-  await ActivityLog.create({
-    action: `Added borrower ${borrower.name}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "borrower.created",
+    user: authUser,
     entityType: "borrower",
     entityId: borrower.code,
   });

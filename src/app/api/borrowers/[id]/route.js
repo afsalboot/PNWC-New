@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import connectMongoDB from "@/server/lib/mongodb";
-import ActivityLog from "@/server/models/ActivityLog";
 import Borrower from "@/server/models/Borrower";
 import Transaction from "@/server/models/Transaction";
-import { getAuthUser } from "@/server/lib/auth";
+import { getAuthUser, requireRole } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { borrowerUpdateSchema, parseJson, validateRouteId } from "@/server/utils/requestValidation";
 
 function buildAddress(borrower) {
   return borrower.address || [borrower.addressLine1, borrower.addressLine2, borrower.city, borrower.state, borrower.pincode]
@@ -76,7 +78,12 @@ function findBorrower(id) {
 
 export async function GET(_request, { params }) {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) return NextResponse.json({ message: "Login required" }, { status: 401 });
+  const limited = await mutationRateLimit(_request, authUser, "borrowers:read", { limit: 180 });
+  if (limited) return limited;
   const { id } = await params;
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid borrower identifier" }, { status: 400 });
   const borrower = await findBorrower(id).lean();
   if (!borrower) {
     return NextResponse.json({ message: "Borrower not found" }, { status: 404 });
@@ -110,8 +117,16 @@ export async function PATCH(request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(request, authUser, "borrowers:update");
+  if (limited) return limited;
   const { id } = await params;
-  const payload = await request.json();
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid borrower identifier" }, { status: 400 });
+  const parsed = await parseJson(request, borrowerUpdateSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const borrower = await findBorrower(id);
   if (!borrower) {
     return NextResponse.json({ message: "Borrower not found" }, { status: 404 });
@@ -136,9 +151,9 @@ export async function PATCH(request, { params }) {
   borrower.notes = payload.notes || "";
   await borrower.save();
 
-  await ActivityLog.create({
-    action: `Updated borrower ${borrower.name}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "borrower.updated",
+    user: authUser,
     entityType: "borrower",
     entityId: borrower.code,
   });
@@ -152,7 +167,13 @@ export async function DELETE(_request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(_request, authUser, "borrowers:delete", { limit: 30 });
+  if (limited) return limited;
   const { id } = await params;
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid borrower identifier" }, { status: 400 });
   const borrower = await findBorrower(id);
   if (!borrower) {
     return NextResponse.json({ message: "Borrower not found" }, { status: 404 });
@@ -165,9 +186,9 @@ export async function DELETE(_request, { params }) {
     return NextResponse.json({ message: "Cannot delete borrower with active transactions" }, { status: 409 });
   }
   await borrower.deleteOne();
-  await ActivityLog.create({
-    action: `Deleted borrower ${borrower.name}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "borrower.deleted",
+    user: authUser,
     entityType: "borrower",
     entityId: borrower.code,
   });

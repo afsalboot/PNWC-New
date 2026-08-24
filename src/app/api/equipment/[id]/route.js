@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import connectMongoDB from "@/server/lib/mongodb";
-import ActivityLog from "@/server/models/ActivityLog";
 import Equipment from "@/server/models/Equipment";
 import Transaction from "@/server/models/Transaction";
-import { getAuthUser } from "@/server/lib/auth";
+import { getAuthUser, requireRole } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { equipmentUpdateSchema, parseJson, validateRouteId } from "@/server/utils/requestValidation";
 
 function cleanEquipment(equipment) {
   const totalStock = Number(equipment.totalStock ?? equipment.quantity ?? 1);
@@ -37,7 +39,12 @@ async function findEquipment(id) {
 
 export async function GET(_request, { params }) {
   await connectMongoDB();
+  const authUser = await getAuthUser();
+  if (!authUser) return NextResponse.json({ message: "Login required" }, { status: 401 });
+  const limited = await mutationRateLimit(_request, authUser, "equipment:read", { limit: 180 });
+  if (limited) return limited;
   const { id } = await params;
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid equipment identifier" }, { status: 400 });
   const equipment = await findEquipment(id).lean();
   if (!equipment) {
     return NextResponse.json({ message: "Equipment not found" }, { status: 404 });
@@ -51,8 +58,16 @@ export async function PATCH(request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(request, authUser, "equipment:update");
+  if (limited) return limited;
   const { id } = await params;
-  const payload = await request.json();
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid equipment identifier" }, { status: 400 });
+  const parsed = await parseJson(request, equipmentUpdateSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const equipment = await findEquipment(id);
   if (!equipment) {
     return NextResponse.json({ message: "Equipment not found" }, { status: 404 });
@@ -78,9 +93,9 @@ export async function PATCH(request, { params }) {
   equipment.donorName = payload.donorName || "";
   await equipment.save();
 
-  await ActivityLog.create({
-    action: `Updated equipment ${equipment.code}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "equipment.updated",
+    user: authUser,
     entityType: "equipment",
     entityId: equipment.code,
   });
@@ -94,7 +109,13 @@ export async function DELETE(_request, { params }) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  if (!requireRole(authUser, ["super_admin", "manager"])) {
+    return NextResponse.json({ message: "Manager access required" }, { status: 403 });
+  }
+  const limited = await mutationRateLimit(_request, authUser, "equipment:delete", { limit: 30 });
+  if (limited) return limited;
   const { id } = await params;
+  if (!validateRouteId(id).success) return NextResponse.json({ message: "Invalid equipment identifier" }, { status: 400 });
   const equipment = await findEquipment(id);
   if (!equipment) {
     return NextResponse.json({ message: "Equipment not found" }, { status: 404 });
@@ -107,9 +128,9 @@ export async function DELETE(_request, { params }) {
     return NextResponse.json({ message: "Cannot delete equipment with active transactions" }, { status: 409 });
   }
   await equipment.deleteOne();
-  await ActivityLog.create({
-    action: `Deleted equipment ${equipment.code}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "equipment.deleted",
+    user: authUser,
     entityType: "equipment",
     entityId: equipment.code,
   });

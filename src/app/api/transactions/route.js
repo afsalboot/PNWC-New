@@ -3,8 +3,10 @@ import connectMongoDB from "@/server/lib/mongodb";
 import Borrower from "@/server/models/Borrower";
 import Equipment from "@/server/models/Equipment";
 import Transaction from "@/server/models/Transaction";
-import ActivityLog from "@/server/models/ActivityLog";
 import { getAuthUser } from "@/server/lib/auth";
+import { recordActivity } from "@/server/lib/audit";
+import { mutationRateLimit } from "@/server/lib/rateLimit";
+import { parseJson, transactionCreateSchema } from "@/server/utils/requestValidation";
 
 function getEquipmentName(equipment) {
   return equipment.name || equipment.equipmentName || equipment.productName || equipment.code || equipment.inventoryCode || "equipment";
@@ -74,12 +76,14 @@ function statusIsReturned(status) {
   return ["returned", "partial"].includes(String(status || "").toLowerCase());
 }
 
-export async function GET() {
+export async function GET(request) {
   await connectMongoDB();
   const authUser = await getAuthUser();
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
+  const limited = await mutationRateLimit(request, authUser, "transactions:read", { limit: 180 });
+  if (limited) return limited;
   const transactions = await Transaction.find()
     .populate("borrower")
     .populate("equipment")
@@ -98,7 +102,11 @@ export async function POST(request) {
   if (!authUser) {
     return NextResponse.json({ message: "Login required" }, { status: 401 });
   }
-  const payload = await request.json();
+  const limited = await mutationRateLimit(request, authUser, "transactions:create", { limit: 60 });
+  if (limited) return limited;
+  const parsed = await parseJson(request, transactionCreateSchema);
+  if (parsed.error) return parsed.error;
+  const payload = parsed.data;
   const borrower = await Borrower.findById(payload.borrowerId);
   const requestedItems = Array.isArray(payload.items) && payload.items.length
     ? payload.items
@@ -158,9 +166,9 @@ export async function POST(request) {
     });
   }
 
-  await ActivityLog.create({
-    action: `Issued ${itemEntries.map(({ equipment }) => getEquipmentName(equipment)).join(", ")} to ${borrower.name}`,
-    actor: authUser.name,
+  await recordActivity({
+    action: "transaction.created",
+    user: authUser,
     entityType: "transaction",
     entityId: transaction.code,
   });

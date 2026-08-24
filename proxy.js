@@ -8,9 +8,10 @@ const protectedRoutes = [
   "/returns",
   "/settings",
   "/users",
+  "/profile",
 ];
 
-export function middleware(request) {
+export function proxy(request) {
   const { pathname } = request.nextUrl;
   const isProtected = protectedRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
   const hasToken = Boolean(request.cookies.get("pnwc_token")?.value);

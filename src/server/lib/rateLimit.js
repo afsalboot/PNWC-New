@@ -21,7 +21,7 @@ export async function consumeRateLimit({ scope, identifier, limit, windowMs }) {
   const record = await RateLimit.findOneAndUpdate(
     { key },
     { $inc: { count: 1 }, $setOnInsert: { expiresAt } },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
   ).lean();
 
   return {

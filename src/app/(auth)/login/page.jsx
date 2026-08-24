@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowRight, Boxes, CheckCircle2, Eye, EyeOff, HeartHandshake, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Boxes, CheckCircle2, Clock3, Eye, EyeOff, HeartHandshake, LockKeyhole, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AsyncForm, FormAlert, LoadingButton } from "@/components/app/ui";
 
@@ -19,6 +19,20 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [retryUntil, setRetryUntil] = useState(0);
+  const [retrySeconds, setRetrySeconds] = useState(0);
+
+  useEffect(() => {
+    if (!retryUntil) return undefined;
+
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((retryUntil - Date.now()) / 1000));
+      setRetrySeconds(remaining);
+      if (remaining === 0) setRetryUntil(0);
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [retryUntil]);
 
   function updateField(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -38,6 +52,7 @@ export default function LoginPage() {
 
   async function submitLogin(event) {
     event.preventDefault();
+    if (retrySeconds > 0) return;
     setMessage("");
     const nextErrors = validateLoginForm(form);
     setErrors(nextErrors);
@@ -46,6 +61,12 @@ export default function LoginPage() {
     try {
       await login({ ...form, username: form.username.trim().toLowerCase() });
     } catch (error) {
+      if (error.status === 429 && error.retryAfterSeconds) {
+        setRetrySeconds(error.retryAfterSeconds);
+        setRetryUntil(Date.now() + error.retryAfterSeconds * 1000);
+        setMessage("");
+        return;
+      }
       if (/invalid login details/i.test(error.message || "")) {
         setErrors({ credentials: "The username or password does not match." });
         return;
@@ -107,8 +128,20 @@ export default function LoginPage() {
 
                 {message && <FormAlert>{message}</FormAlert>}
 
-                <LoadingButton className="primaryButton !mt-1 !min-h-[52px] !w-full !rounded-[14px] !bg-[#143e34] !text-base !shadow-[0_14px_28px_rgba(20,62,52,0.18)] hover:!bg-[#1b5748]">
-                  <span>Sign in</span>
+                {retrySeconds > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[#ead7ad] bg-[#fff8e8] px-3.5 py-3 text-sm font-semibold text-[#805d19]" role="status">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Too many attempts. Try again when the timer ends.</span>
+                    </span>
+                    <time className="shrink-0 font-mono text-base font-extrabold tabular-nums" aria-label={`${retrySeconds} seconds remaining`}>
+                      {formatRetryTime(retrySeconds)}
+                    </time>
+                  </div>
+                )}
+
+                <LoadingButton className="primaryButton !mt-1 !min-h-[52px] !w-full !rounded-[14px] !bg-[#143e34] !text-base !shadow-[0_14px_28px_rgba(20,62,52,0.18)] hover:!bg-[#1b5748]" disabled={retrySeconds > 0}>
+                  <span>{retrySeconds > 0 ? `Try again in ${formatRetryTime(retrySeconds)}` : "Sign in"}</span>
                   <ArrowRight className="h-[18px] w-[18px]" />
                 </LoadingButton>
 
@@ -143,6 +176,12 @@ export default function LoginPage() {
       </section>
     </main>
   );
+}
+
+function formatRetryTime(totalSeconds) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
 function validateLoginForm(form) {

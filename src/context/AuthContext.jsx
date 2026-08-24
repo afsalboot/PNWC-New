@@ -51,7 +51,13 @@ export function AuthProvider({ children }) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.message || "Login failed");
+      const error = new Error(data.message || "Login failed");
+      error.status = response.status;
+      const retryAfterSeconds = Number.parseInt(response.headers.get("Retry-After") || "", 10);
+      if (response.status === 429 && Number.isFinite(retryAfterSeconds)) {
+        error.retryAfterSeconds = Math.max(1, retryAfterSeconds);
+      }
+      throw error;
     }
     setUser(data.user);
     router.replace("/dashboard");

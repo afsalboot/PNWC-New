@@ -96,7 +96,7 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
 
       const createdTransaction = await api("/api/transactions", {
         method: "POST",
-        body: JSON.stringify({ ...transactionForm, items, borrowerId, issuedBy: user?.name }),
+        body: JSON.stringify({ items, borrowerId, notes: transactionForm.notes }),
       });
       setTransactionForm({ ...emptyTransaction, items: [{ equipmentId: "", quantity: 1 }], issuedBy: "" });
       setBorrowerForm(emptyBorrower);

@@ -20,7 +20,7 @@ Hospital equipment lending app: lend equipment to borrowers, receive returns, tr
   - `ui.jsx`: barrel. Always import UI from `@/components/app/ui`.
   - `AppShell.jsx`: `AppLayout` (sidebar, top bar, page header, search, status message, bottom nav).
   - `navigation.jsx`: `Sidebar`, `BottomNav`, `Avatar`, `LendAction`, nav icons.
-  - `forms.jsx`: `Field`, `Dropdown`, `TextArea`, `UploadField`, `ReadOnlyField`, `FieldShell`, `AsyncForm`, `LoadingButton`, `FormAlert`.
+  - `forms.jsx`: `Field`, `Dropdown`, `TextArea`, `StepperField` (− n + number), `ChoiceField` (short option lists as chips), `UploadField`, `ReadOnlyField`, `FieldShell`, `AsyncForm`, `LoadingButton`, `FormAlert`.
   - `CalendarPicker.jsx`: date and date-range picker (`yyyy-mm-dd` strings; range is `{ start, end }`).
   - `overlays.jsx`: `Modal`, `ModalFooter`, `ConfirmationDialog`, `ActionMenu`, `RecordActions`.
   - `display.jsx`: `Pill`, `SectionHeader`, `DataPanel`, `EmptyState`, `FilterBar`, `DetailPage`, `DetailGrid`, `ProductList`, `StatTile`, `TransactionList`, `PageSkeleton`.

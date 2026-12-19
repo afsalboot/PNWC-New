@@ -13,7 +13,7 @@
  * - native.js       haptics and save-and-share helpers for the Android app
  */
 export { AppLayout } from "./AppShell";
-export { AsyncForm, Dropdown, Field, FieldShell, FormAlert, LoadingButton, ReadOnlyField, TextArea, UploadField } from "./forms";
+export { AsyncForm, ChoiceField, Dropdown, Field, FieldShell, FormAlert, LoadingButton, ReadOnlyField, StepperField, TextArea, UploadField } from "./forms";
 export { CalendarPicker } from "./CalendarPicker";
 export { ActionMenu, ConfirmationDialog, Modal, ModalFooter, RecordActions } from "./overlays";
 export { DataPanel, DetailGrid, DetailPage, EmptyState, FilterBar, PageSkeleton, Pill, ProductList, SectionHeader, StatTile, Title, TransactionList } from "./display";

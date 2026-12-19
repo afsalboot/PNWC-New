@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Check, ChevronDown, ImagePlus, Search, TriangleAlert, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ImagePlus, Minus, Plus, Search, TriangleAlert, Trash2, X } from "lucide-react";
 import { Popover } from "./Popover";
 import { CalendarPicker } from "./CalendarPicker";
 
@@ -159,6 +159,50 @@ export function TextArea({ label, value, onChange, placeholder = "", hint, class
   return (
     <FieldShell label={label} htmlFor={id} hint={hint} className={className}>
       <textarea id={id} className="input" value={value ?? ""} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} rows={3} />
+    </FieldShell>
+  );
+}
+
+/** Whole-number field with large − / + buttons; typing still works. */
+export function StepperField({ label, value, onChange, min = 0, max = 10_000, hint, error, disabled, className = "" }) {
+  const id = useId();
+  const numeric = Number(value);
+  const valid = value !== "" && Number.isFinite(numeric);
+  const step = (change) => onChange(String(Math.min(max, Math.max(min, (valid ? numeric : min) + change))));
+  return (
+    <FieldShell label={label} htmlFor={id} hint={hint} error={error} messageId={`${id}-message`} className={className}>
+      <div className={`flex h-12 w-full max-w-52 min-w-0 items-center overflow-hidden rounded-control border bg-surface ${error ? "border-rose-300" : "border-line-strong"}`}>
+        <button type="button" className="grid h-full w-11 shrink-0 place-items-center text-ink-soft hover:bg-subtle disabled:opacity-35 sm:w-12" aria-label={`Decrease ${String(label).toLowerCase()}`} disabled={disabled || (valid && numeric <= min)} onClick={() => step(-1)}><Minus className="size-4" /></button>
+        <input id={id} className="h-full min-w-0 flex-1 border-x border-line bg-transparent text-center text-base font-semibold text-ink tabular-nums outline-none" type="number" inputMode="numeric" min={min} max={max} step="1" value={value} disabled={disabled} aria-invalid={error ? true : undefined} aria-describedby={error || hint ? `${id}-message` : undefined} onChange={(event) => onChange(event.target.value)} required />
+        <button type="button" className="grid h-full w-11 shrink-0 place-items-center text-ink-soft hover:bg-subtle disabled:opacity-35 sm:w-12" aria-label={`Increase ${String(label).toLowerCase()}`} disabled={disabled || (valid && numeric >= max)} onClick={() => step(1)}><Plus className="size-4" /></button>
+      </div>
+    </FieldShell>
+  );
+}
+
+/**
+ * A short list of options as tappable chips (a radio group). Options are
+ * strings or { value, label, tone } where tone is a class list for the
+ * selected chip.
+ */
+export function ChoiceField({ label, value, options, onChange, hint, className = "" }) {
+  const id = useId();
+  return (
+    <FieldShell as="fieldset" label={null} hint={hint} messageId={`${id}-message`} className={`m-0 border-0 p-0 ${className}`}>
+      <legend className="label mb-1.5 p-0">{label}</legend>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-describedby={hint ? `${id}-message` : undefined}>
+        {options.map((option) => {
+          const item = typeof option === "string" ? { value: option, label: option } : option;
+          const selected = item.value === value;
+          return (
+            <label key={item.value} className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors has-focus-visible:ring-2 has-focus-visible:ring-brand-300 ${selected ? item.tone || "border-brand-600 bg-brand-50 text-brand-900" : "border-line-strong bg-surface text-ink-soft hover:border-brand-300 hover:bg-subtle"}`}>
+              <input className="sr-only" type="radio" name={id} value={item.value} checked={selected} onChange={() => onChange(item.value)} />
+              {selected && <Check className="size-3.5" aria-hidden="true" />}
+              {item.label}
+            </label>
+          );
+        })}
+      </div>
     </FieldShell>
   );
 }

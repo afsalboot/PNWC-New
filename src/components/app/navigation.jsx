@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeftRight, ClipboardCheck, House, PackageCheck, Plus, UsersRound } from "lucide-react";
@@ -126,23 +127,61 @@ export function Sidebar({ activeView, user }) {
   );
 }
 
-/** Phones only: four tabs with a raised "Lend" button in the middle. */
+// Each page renders its own BottomNav, so these survive page changes: where
+// the highlight was (to slide it from there) and whether the bar has
+// already appeared (it slides up only once per app load).
+let lastHighlight = null; // { index, visible }
+let barShown = false;
+
+/**
+ * Phones only: four tabs with a raised "Lend" button in the middle. The
+ * highlight slides to the tapped tab straight away (before the next page
+ * loads), and the icon pops when it becomes active.
+ */
 export function BottomNav({ activeView, user }) {
   const items = visibleViews(user).filter((view) => view.bottomNav !== false);
   const middle = Math.ceil(items.length / 2);
+  // Grid columns; null is the Lend button in the middle.
+  const columns = [...items.slice(0, middle), null, ...items.slice(middle)];
+  const activeIndex = columns.findIndex((view) => view && isTabActive(view, activeView));
 
-  function renderTab(view) {
+  const [highlight, setHighlight] = useState(() => lastHighlight || { index: Math.max(activeIndex, 0), visible: activeIndex >= 0 });
+  const [poppedIndex, setPoppedIndex] = useState(-1);
+  const [entering] = useState(() => !barShown);
+
+  function moveHighlight(next) {
+    lastHighlight = next;
+    setHighlight(next);
+    if (next.visible) setPoppedIndex(next.index);
+  }
+
+  useEffect(() => {
+    barShown = true;
+    const target = activeIndex >= 0 ? { index: activeIndex, visible: true } : { index: highlight.index, visible: false };
+    lastHighlight = target;
+    if (target.index === highlight.index && target.visible === highlight.visible) return undefined;
+    // Next frame, so the highlight starts from where the last page left it.
+    const frame = requestAnimationFrame(() => moveHighlight(target));
+    return () => cancelAnimationFrame(frame);
+    // Only page changes move it; taps move it themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex]);
+
+  function renderTab(view, index) {
     const Icon = navIcons[view.icon] || House;
-    const active = activeView === view.label || (view.label === "Transactions" && activeView === "Returns");
+    const active = highlight.visible && highlight.index === index;
     return (
       <Link
         key={view.href}
         href={view.href}
-        aria-current={active ? "page" : undefined}
-        className={`flex min-w-0 touch-manipulation flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium no-underline ${active ? "text-accent-700" : "text-muted"}`}
+        aria-current={activeIndex === index ? "page" : undefined}
+        onClick={() => {
+          if (!active) moveHighlight({ index, visible: true });
+        }}
+        className={`group relative flex min-w-0 touch-manipulation flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium no-underline transition-colors duration-300 ${active ? "text-accent-700" : "text-muted"}`}
       >
-        <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-100" : ""}`}>
-          <Icon className="size-5" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
+        <span className="grid h-7 w-12 place-items-center transition-transform duration-150 group-active:scale-90">
+          <Icon className={`size-5 ${poppedIndex === index && active ? "animate-tab-pop" : ""}`} strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
         </span>
         <span className="max-w-full truncate">{view.label}</span>
       </Link>
@@ -150,20 +189,31 @@ export function BottomNav({ activeView, user }) {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(40_30_80/0.06)] backdrop-blur-md in-data-[keyboard=open]:hidden md:hidden" aria-label="Primary">
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
-        {items.slice(0, middle).map(renderTab)}
-        <div className="flex justify-center">
-          <LendAction
-            activeView={activeView}
-            aria-label="Lend equipment"
-            className="-mt-6 grid size-14 touch-manipulation place-items-center rounded-2xl bg-linear-135 from-accent-500 via-brand-500 to-logo-blue text-white no-underline shadow-[0_10px_24px_rgb(234_79_157/0.35)] ring-4 ring-canvas transition-transform active:scale-95"
-          >
-            <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
-          </LendAction>
+    <nav className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(40_30_80/0.06)] backdrop-blur-md in-data-[keyboard=open]:hidden md:hidden ${entering ? "animate-bar-in" : ""}`} aria-label="Primary">
+      <div className="relative mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
+        {/* The sliding highlight: one column wide, laid out like a tab so the pill sits behind the icon. */}
+        <div className="pointer-events-none absolute inset-y-0 left-1 w-[calc((100%-0.5rem)/5)] transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.3,0.5,1)]" style={{ transform: `translateX(${highlight.index * 100}%)` }} aria-hidden="true">
+          <div className="flex h-full flex-col items-center justify-center gap-1 py-1.5 text-[11px]">
+            <span className={`h-7 w-12 rounded-full bg-accent-100 transition-[opacity,scale] duration-300 ${highlight.visible ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
+            <span className="invisible">Tab</span>
+          </div>
         </div>
-        {items.slice(middle).map(renderTab)}
+        {columns.map((view, index) => view ? renderTab(view, index) : (
+          <div className="flex justify-center" key="lend">
+            <LendAction
+              activeView={activeView}
+              aria-label="Lend equipment"
+              className={`group -mt-6 grid size-14 touch-manipulation place-items-center rounded-2xl bg-linear-135 from-accent-500 via-brand-500 to-logo-blue text-white no-underline shadow-[0_10px_24px_rgb(234_79_157/0.35)] ring-4 ring-canvas transition-[scale,box-shadow] duration-200 ease-[cubic-bezier(0.3,1.5,0.5,1)] active:scale-90 active:shadow-[0_4px_12px_rgb(234_79_157/0.3)] ${entering ? "animate-lend-in" : ""}`}
+            >
+              <Plus className="size-6 transition-transform duration-300 ease-[cubic-bezier(0.3,1.5,0.5,1)] group-active:rotate-90" strokeWidth={2.6} aria-hidden="true" />
+            </LendAction>
+          </div>
+        ))}
       </div>
     </nav>
   );
+}
+
+function isTabActive(view, activeView) {
+  return activeView === view.label || (view.label === "Transactions" && activeView === "Returns");
 }

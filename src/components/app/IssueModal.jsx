@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Boxes, Check, Minus, PackageOpen, Plus, Search, Trash2, UserRoundCheck, UserRoundPlus, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { api, emptyBorrower, emptyTransaction } from "./constants";
+import { api, emptyBorrower, emptyTransaction, thumbnailUrl } from "./constants";
 import { Dropdown, Field, FormAlert, LoadingButton, Modal, ModalFooter, ReadOnlyField, TextArea } from "./ui";
 
 export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
@@ -385,7 +385,7 @@ function EquipmentSearchPicker({ equipment, selectedIds, disabled, onSelect }) {
             const selectable = available && !selected;
             return (
               <button type="button" id={`${listboxId}-${index}`} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${activeIndex === index ? "bg-subtle" : "hover:bg-subtle"} ${!available ? "cursor-not-allowed opacity-50" : ""}`} key={item.id} role="option" aria-selected={selected} aria-disabled={!selectable} disabled={!available} onMouseEnter={() => selectable && setActiveIndex(index)} onClick={() => selectEquipment(item)}>
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">{selected ? <Check className="size-4" aria-hidden="true" /> : <Boxes className="size-4" aria-hidden="true" />}</span>
+                <EquipmentThumb image={item.image} selected={selected} />
                 <span className="min-w-0 flex-1"><strong className="block truncate text-sm font-semibold text-ink">{item.equipmentName || item.name || "Equipment"}</strong><span className="block truncate text-xs text-muted">{item.inventoryCode || item.code || item.id}</span></span>
                 <span className={`shrink-0 text-right text-xs font-medium ${selected ? "text-brand-700" : available ? "text-ink-soft" : "text-rose-700"}`}>{selected ? "Added" : available ? `${Number(item.availableStock || 0)} available` : "Unavailable"}</span>
               </button>
@@ -394,6 +394,24 @@ function EquipmentSearchPicker({ equipment, selectedIds, disabled, onSelect }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Product photo for a search result, or a box icon when it has none. */
+function EquipmentThumb({ image, selected }) {
+  const [failed, setFailed] = useState(false);
+  const showImage = image && !failed;
+  return (
+    <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-brand-50 text-brand-700">
+      {showImage
+        ? <img className="size-full object-cover" src={thumbnailUrl(image, 44)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        : !selected && <Boxes className="size-4" aria-hidden="true" />}
+      {selected && (
+        <span className={`absolute inset-0 grid place-items-center ${showImage ? "bg-brand-900/55 text-white" : ""}`}>
+          <Check className="size-4" aria-hidden="true" />
+        </span>
+      )}
+    </span>
   );
 }
 

@@ -58,6 +58,17 @@ export const emptyTransaction = {
   notes: "",
 };
 
+/**
+ * A small square version of a Cloudinary photo (size in CSS px, doubled for
+ * sharp screens), so lists don't download full-size uploads. Other URLs are
+ * returned as they are.
+ */
+export function thumbnailUrl(url, size = 48) {
+  if (!url || !url.includes("res.cloudinary.com") || !url.includes("/upload/")) return url;
+  const px = size * 2;
+  return url.replace("/upload/", `/upload/c_fill,w_${px},h_${px},f_auto,q_auto/`);
+}
+
 export function formatRole(role) {
   return String(role || "volunteer")
     .trim()

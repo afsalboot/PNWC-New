@@ -1,5 +1,6 @@
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { NativeShell } from "@/components/app/ui";
 
 export const metadata = {
   title: "PNWC Equipment Lending",
@@ -18,6 +19,7 @@ export default function RootLayout({ children }) {
     <html lang="en" className="h-full">
       <body className="min-h-full bg-canvas text-ink antialiased">
         <AuthProvider>{children}</AuthProvider>
+        <NativeShell />
       </body>
     </html>
   );

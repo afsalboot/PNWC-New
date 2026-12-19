@@ -6,7 +6,7 @@ import { ArrowRight, Check, ClipboardCheck, PackageOpen, RotateCcw } from "lucid
 import { useAuth } from "@/context/AuthContext";
 import { IssueModal } from "@/components/app/IssueModal";
 import { api, conditions, filterRows } from "@/components/app/constants";
-import { AppLayout, AsyncForm, ConfirmationDialog, Field, FilterBar, LoadingButton, Modal, ModalFooter, ReadOnlyField, TextArea, TransactionList } from "@/components/app/ui";
+import { AppLayout, AsyncForm, ConfirmationDialog, Field, FilterBar, hapticSuccess, LoadingButton, Modal, ModalFooter, ReadOnlyField, TextArea, TransactionList } from "@/components/app/ui";
 import { usePnwcData } from "@/components/app/usePnwcData";
 
 function todayValue() {
@@ -51,6 +51,7 @@ export default function TransactionsPage() {
   async function refreshAfterSave(createdTransaction) {
     setIssueModalOpen(false);
     setLendSuccess(createdTransaction);
+    hapticSuccess();
     setMessage("Equipment lent and equipment status updated.");
     await loadData();
   }
@@ -78,6 +79,7 @@ export default function TransactionsPage() {
         body: JSON.stringify({ ...returnForm, items }),
       });
       setSelectedTransaction(null);
+      hapticSuccess();
       setMessage("Equipment returned and inventory updated.");
       await loadData();
     } catch (error) {

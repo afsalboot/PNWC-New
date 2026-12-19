@@ -27,6 +27,8 @@ Hospital equipment lending app: lend equipment to borrowers, receive returns, tr
   - Feature modals: `IssueModal` (lend flow), `EquipmentModal`, `BulkEquipmentModal`, `BorrowerFormModal`, `TeamManagement`.
   - `constants.js`: `views` (navigation), `api()` fetch helper, `formatDate`, option lists.
   - `usePnwcData.js`: loads dashboard, borrowers, equipment, transactions and users for a page.
+  - `NativeShell.jsx`: mounted once in the root layout. Handles the status bar, splash hide, Android back button (closes an open modal or sheet first), keyboard state (`data-keyboard="open"` on `<html>`, which hides the bottom bar) and the offline banner.
+  - `native.js`: `hapticSuccess`, `hapticTap`, `isNativeApp`, `saveAndShareFile` (saves to Documents/PNWC and opens the share sheet in the app; downloads in a browser). Every helper is a no-op or falls back in a browser.
 
 ## Design system
 
@@ -62,4 +64,5 @@ Breakpoints: phone < 640 (`sm`), tablet 768–1023 (`md`), desktop ≥ 1024 (`lg
 - Deep links: `/transactions?issue=1` opens the lend modal, `/equipment?add=1` opens add equipment, and `/equipment?bulk=1` opens bulk import. `LendAction` dispatches the `openIssueEquipment` window event when you are already on Transactions.
 - Page files (`page.jsx`) may export only the default component. Put shared components in `src/components/app/`.
 - `next/image`: use `preload`, not the deprecated `priority`. User-uploaded Cloudinary photos currently use `<img>`, which causes lint warnings but is allowed.
+- Run `cap sync` with `CAP_SERVER_URL` set (the live URL), or the synced Android config loses its `server.url`. `webDir` is `out/`, which needs at least an `index.html`.
 - Don't run `git stash` in this repo: Android Studio/Gradle can lock files under `android/`, which leaves a stash half-applied.

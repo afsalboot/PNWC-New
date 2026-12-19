@@ -3,8 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Download, FileCheck2, Upload } from "lucide-react";
-import { Capacitor } from "@capacitor/core";
-import { Directory, Filesystem } from "@capacitor/filesystem";
 import {
   autoMapHeaders,
   createSampleCsv,
@@ -12,7 +10,7 @@ import {
   equipmentImportStorageKey,
   parseSpreadsheetFile,
 } from "./bulkEquipmentImport";
-import { FormAlert, LoadingButton, Modal, ModalFooter } from "./ui";
+import { FormAlert, LoadingButton, Modal, ModalFooter, saveAndShareFile } from "./ui";
 
 export function BulkEquipmentModal({ onClose }) {
   const router = useRouter();
@@ -124,42 +122,5 @@ export function BulkEquipmentModal({ onClose }) {
 }
 
 async function downloadFile(blob, fileName, setMessage) {
-  setMessage("");
-
-  if (Capacitor.isNativePlatform()) {
-    try {
-      await Filesystem.writeFile({
-        path: `PNWC/${fileName}`,
-        data: await blobToBase64(blob),
-        directory: Directory.Documents,
-        recursive: true,
-      });
-      setMessage(`Saved ${fileName} in Documents/PNWC.`);
-    } catch (error) {
-      setMessage(`Could not save ${fileName}. Please try again.`);
-    }
-    return;
-  }
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-  setMessage(`${fileName} downloaded.`);
-}
-
-async function blobToBase64(blob) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const chunkSize = 0x8000;
-  let binary = "";
-
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-  }
-
-  return btoa(binary);
+  setMessage(await saveAndShareFile(blob, fileName));
 }

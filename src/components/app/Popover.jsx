@@ -135,7 +135,7 @@ export function Popover({
 
   if (asSheet) {
     return createPortal(
-      <div ref={backdropRef} className="fixed inset-0 z-[1200] flex items-end bg-brand-950/45 animate-fade-in" onClick={(event) => event.target === event.currentTarget && onClose?.()}>
+      <div ref={backdropRef} data-overlay="" className="fixed inset-0 z-[1200] flex items-end bg-brand-950/45 animate-fade-in" onClick={(event) => event.target === event.currentTarget && onClose?.()}>
         <div
           ref={panelRef}
           className={`relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface pb-[env(safe-area-inset-bottom)] shadow-overlay animate-sheet-up ${className}`}
@@ -158,6 +158,7 @@ export function Popover({
   return createPortal(
     <div
       ref={panelRef}
+      data-overlay=""
       className={`fixed z-[1200] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-1.5 text-ink shadow-raised animate-pop-in ${className}`}
       style={position ? position : { top: 0, left: 0, width: minWidth, visibility: "hidden" }}
       {...panelProps}

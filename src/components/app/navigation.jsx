@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeftRight, ClipboardCheck, House, PackageCheck, Plus, UsersRound } from "lucide-react";
 import { formatRole, views } from "./constants";
+import { hapticTap } from "./native";
 
 export const navIcons = {
   dashboard: House,
@@ -41,13 +42,21 @@ export function Avatar({ user, className = "size-9 rounded-xl text-sm" }) {
 export function LendAction({ activeView, className, children, ...props }) {
   if (activeView === "Transactions") {
     return (
-      <button type="button" className={className} onClick={() => window.dispatchEvent(new Event("openIssueEquipment"))} {...props}>
+      <button
+        type="button"
+        className={className}
+        onClick={() => {
+          hapticTap();
+          window.dispatchEvent(new Event("openIssueEquipment"));
+        }}
+        {...props}
+      >
         {children}
       </button>
     );
   }
   return (
-    <Link href="/transactions?issue=1" className={className} {...props}>
+    <Link href="/transactions?issue=1" className={className} onClick={hapticTap} {...props}>
       {children}
     </Link>
   );
@@ -141,7 +150,7 @@ export function BottomNav({ activeView, user }) {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(20_48_40/0.06)] backdrop-blur-md md:hidden" aria-label="Primary">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(20_48_40/0.06)] backdrop-blur-md in-data-[keyboard=open]:hidden md:hidden" aria-label="Primary">
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
         {items.slice(0, middle).map(renderTab)}
         <div className="flex justify-center">

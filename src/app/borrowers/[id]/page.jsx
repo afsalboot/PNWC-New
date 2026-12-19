@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowRight, History, MapPin, Phone, UserRound } from "lucide-react";
-import { api, emptyBorrower, formatDate } from "@/components/app/constants";
+import { formatDate } from "@/components/app/constants";
 import { BorrowerFormModal } from "@/components/app/BorrowerFormModal";
 import { getInitials } from "@/components/app/navigation";
 import { AppLayout, DetailGrid, EmptyState, Pill, RecordActions, SectionHeader, StatTile } from "@/components/app/ui";
@@ -19,10 +19,8 @@ export default function BorrowerDetailsPage() {
   const totalProducts = rentals.reduce((sum, transaction) => sum + (transaction.items?.length ? transaction.items.reduce((itemSum, item) => itemSum + Number(item.quantity || 1), 0) : Number(transaction.quantity || 1)), 0);
   const activeProducts = rentals.reduce((sum, transaction) => sum + getRemainingItems(transaction).reduce((itemSum, item) => itemSum + item.quantity, 0), 0);
 
-  async function saveBorrower() {
-    await api(`/api/borrowers/${editingBorrower.id}`, { method: "PATCH", body: JSON.stringify(editingBorrower) });
-    setEditingBorrower(null);
-    setMessage("Borrower updated.");
+  async function refreshAfterSave(successMessage) {
+    setMessage(successMessage);
     await loadData();
   }
 
@@ -45,7 +43,7 @@ export default function BorrowerDetailsPage() {
                   {borrower.address && <span className="inline-flex min-w-0 items-center gap-2"><MapPin className="size-4 shrink-0 text-brand-600" aria-hidden="true" /><span className="truncate" title={borrower.address}>{borrower.address}</span></span>}
                 </div>
               </div>
-              <RecordActions label={`Actions for ${borrower.name}`} onEdit={() => setEditingBorrower({ ...emptyBorrower, ...borrower })} />
+              <RecordActions label={`Actions for ${borrower.name}`} onEdit={() => setEditingBorrower(borrower)} />
             </div>
           </section>
 
@@ -118,9 +116,9 @@ export default function BorrowerDetailsPage() {
       {editingBorrower && (
         <BorrowerFormModal
           borrower={editingBorrower}
-          onChange={(key, value) => setEditingBorrower((current) => ({ ...current, [key]: value }))}
+          borrowers={borrowers}
           onClose={() => setEditingBorrower(null)}
-          onSubmit={saveBorrower}
+          onSaved={refreshAfterSave}
         />
       )}
     </AppLayout>

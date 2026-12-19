@@ -3,9 +3,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, Boxes, Check, Minus, PackageOpen, Plus, Search, Trash2, UserRoundPlus, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { api, emptyBorrower, thumbnailUrl } from "./constants";
+import { api, thumbnailUrl } from "./constants";
+import { BorrowerFields, borrowerDraft, borrowerPayload } from "./BorrowerFormModal";
 import { Avatar } from "./navigation";
-import { Dropdown, Field, FormAlert, LoadingButton, Modal, ModalFooter, TextArea } from "./ui";
+import { Dropdown, FormAlert, LoadingButton, Modal, ModalFooter, TextArea } from "./ui";
 
 export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
   const { user } = useAuth();
@@ -83,7 +84,7 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
     setFormError("");
     setBorrowerId("");
     const value = query.trim();
-    setNewBorrower({ ...emptyBorrower, ...(/^[+\d]/.test(value) ? { phone: value } : { name: value }) });
+    setNewBorrower({ ...borrowerDraft(), ...(/^[+\d]/.test(value) ? { phone: value } : { name: value }) });
   }
 
   async function lend(event) {
@@ -103,7 +104,7 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
       setSaving(true);
       let id = selectedBorrower?.id;
       if (!id) {
-        const created = await api("/api/borrowers", { method: "POST", body: JSON.stringify(trimValues(newBorrower)) });
+        const created = await api("/api/borrowers", { method: "POST", body: JSON.stringify(borrowerPayload(newBorrower)) });
         // If lending fails below, keep the new borrower selected instead of creating them twice.
         id = created.id;
         setCreatedBorrower(created);
@@ -172,7 +173,7 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
           {selectedBorrower ? (
             <SelectedBorrower borrower={selectedBorrower} disabled={saving} onChange={() => setBorrowerId("")} />
           ) : newBorrower ? (
-            <NewBorrowerForm value={newBorrower} disabled={saving} onChange={(key, value) => setNewBorrower((current) => ({ ...current, [key]: value }))} onCancel={() => setNewBorrower(null)} />
+            <NewBorrowerForm value={newBorrower} borrowers={borrowers} disabled={saving} onUseExisting={chooseBorrower} onChange={(key, value) => setNewBorrower((current) => ({ ...current, [key]: value }))} onCancel={() => setNewBorrower(null)} />
           ) : (
             <BorrowerSearchPicker borrowers={borrowers} disabled={saving} onSelect={chooseBorrower} onCreate={startNewBorrower} />
           )}
@@ -202,10 +203,6 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
       )}
     </Modal>
   );
-}
-
-function trimValues(values) {
-  return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]));
 }
 
 function matchesBorrower(borrower, query) {
@@ -305,20 +302,15 @@ function SelectedBorrower({ borrower, disabled, onChange }) {
   );
 }
 
-function NewBorrowerForm({ value, disabled, onChange, onCancel }) {
+function NewBorrowerForm({ value, borrowers, disabled, onChange, onCancel, onUseExisting }) {
   return (
     <div className="grid min-w-0 gap-4 rounded-xl border border-line p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-3">
         <p className="m-0 flex items-center gap-2 text-sm font-semibold text-ink"><UserRoundPlus className="size-4 text-brand-600" aria-hidden="true" />New borrower</p>
         <button type="button" className="btn btn-ghost btn-sm -my-1 -mr-1.5 text-muted" disabled={disabled} onClick={onCancel}><ArrowLeft /><span>Search instead</span></button>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Full name" value={value.name} onChange={(next) => onChange("name", next)} required minLength={2} maxLength={120} autoComplete="off" autoFocus={!value.name} />
-        <Field label="Phone" type="tel" value={value.phone} onChange={(next) => onChange("phone", next)} required minLength={5} maxLength={24} autoComplete="off" autoFocus={Boolean(value.name) && !value.phone} />
-        <Field label="Address" value={value.addressLine1} onChange={(next) => onChange("addressLine1", next)} placeholder="House name, street" maxLength={200} className="col-span-full" />
-        <Field label="Area or landmark" value={value.addressLine2} onChange={(next) => onChange("addressLine2", next)} maxLength={200} className="col-span-full" />
-        <Field label="City" value={value.city} onChange={(next) => onChange("city", next)} maxLength={100} />
-        <Field label="Pincode" inputMode="numeric" value={value.pincode} onChange={(next) => onChange("pincode", next)} maxLength={16} />
+      <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4">
+        <BorrowerFields compact value={value} onChange={onChange} borrowers={borrowers} autoFocusName={!value.name} onUseExisting={onUseExisting} />
       </div>
     </div>
   );

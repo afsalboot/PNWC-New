@@ -26,18 +26,6 @@ export const categories = [
 
 export const conditions = ["Excellent", "Good", "Fair", "Repair Needed"];
 
-export const emptyBorrower = {
-  name: "",
-  code: "",
-  phone: "",
-  addressLine1: "",
-  addressLine2: "",
-  city: "",
-  state: "",
-  pincode: "",
-  notes: "",
-};
-
 export const emptyEquipment = {
   name: "",
   code: "",

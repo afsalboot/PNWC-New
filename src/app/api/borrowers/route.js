@@ -88,6 +88,10 @@ export async function POST(request) {
       city: payload.city || "",
       state: payload.state || "",
       pincode: payload.pincode || "",
+      alternatePhone: payload.alternatePhone || "",
+      emergencyContact: payload.emergencyContact || "",
+      ward: payload.ward || "",
+      medicalReason: payload.medicalReason || "",
       notes: payload.notes || "",
     });
   } catch (error) {

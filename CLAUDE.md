@@ -25,7 +25,7 @@ Hospital equipment lending app: lend equipment to borrowers, receive returns, tr
   - `overlays.jsx`: `Modal`, `ModalFooter`, `ConfirmationDialog`, `ActionMenu`, `RecordActions`.
   - `display.jsx`: `Pill`, `SectionHeader`, `DataPanel`, `EmptyState`, `FilterBar`, `DetailPage`, `DetailGrid`, `ProductList`, `StatTile`, `TransactionList`, `PageSkeleton`.
   - `Popover.jsx`: anchored popover on desktop, bottom sheet on phones; also `useIsMobile`, `useBodyScrollLock`.
-  - Feature modals: `IssueModal` (lend flow), `EquipmentModal`, `BulkEquipmentModal`, `BorrowerFormModal`, `TeamManagement`.
+  - Feature modals: `IssueModal` (lend flow), `EquipmentModal` (add/edit), `BulkEquipmentModal`, `BorrowerFormModal` (add/edit; its `BorrowerFields` is reused by the lend flow's new-borrower form), `TeamManagement`.
   - `constants.js`: `views` (navigation), `api()` fetch helper, `request()` (fetch that turns network failures into readable "You're offline" / "Can't reach the server" errors with `error.network = true`), `formatDate`, option lists. `request()` gives up after 20 s (`timeout` option; uploads use 90 s) with a readable error. A 401 from `api()` fires the `pnwc:signed-out` event, and `AuthContext` sends the person to the login page (`/api/auth/me` also clears a dead cookie). Never call `fetch` directly in client code; use `api()` or `request()`.
   - `usePnwcData.js`: `usePnwcData(["equipment", "transactions"])` loads only the resources a page names (stats, borrowers, equipment, transactions, users). Results are cached across pages and refreshed in the background, so page switches don't flash a loading state; parallel requests are shared. Call `loadData()` after a change to fetch fresh data. `clearPnwcData()` runs on sign-out and when a different account signs in.
   - `NativeShell.jsx`: mounted once in the root layout. Handles the animated launch splash (`AnimatedSplash.jsx`, once per app launch; preview in a browser with `?splash=1`, or the app version with `?splash=handoff`; WebP images in `public/splash/`), the status bar, Android back button (closes an open modal or sheet first), keyboard state (`data-keyboard="open"` on `<html>`, which hides the bottom bar) and the offline banner.
@@ -64,7 +64,7 @@ Breakpoints: phone < 640 (`sm`), tablet 768–1023 (`md`), desktop ≥ 1024 (`lg
 ## Conventions
 
 - Page header: pass `title`, `description` and `actions` to `AppLayout`. Search appears automatically for views listed in `searchableViews` when `onSearch` is passed.
-- Deep links: `/transactions?issue=1` opens the lend modal, `/equipment?add=1` opens add equipment, and `/equipment?bulk=1` opens bulk import. `LendAction` dispatches the `openIssueEquipment` window event when you are already on Transactions.
+- Deep links: `/transactions?issue=1` opens the lend modal, `/equipment?add=1` opens add equipment, `/borrowers?add=1` opens add borrower, and `/equipment?bulk=1` opens bulk import. `LendAction` dispatches the `openIssueEquipment` window event when you are already on Transactions.
 - Page files (`page.jsx`) may export only the default component. Put shared components in `src/components/app/`.
 - `next/image`: use `preload`, not the deprecated `priority`. User-uploaded Cloudinary photos currently use `<img>`, which causes lint warnings but is allowed.
 - Run `cap sync` with `CAP_SERVER_URL` set (the live URL), or the synced Android config loses its `server.url`.

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MapPin, Phone } from "lucide-react";
-import { api, emptyBorrower, filterRows } from "@/components/app/constants";
+import { MapPin, Phone, UserRoundPlus } from "lucide-react";
+import { api, filterRows } from "@/components/app/constants";
 import { getInitials } from "@/components/app/navigation";
 import { BorrowerFormModal } from "@/components/app/BorrowerFormModal";
 import { AppLayout, ConfirmationDialog, DataPanel, Field, FilterBar, RecordActions } from "@/components/app/ui";
@@ -13,6 +13,7 @@ export default function BorrowersPage() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ city: "", state: "", from: "", to: "" });
   const [editingBorrower, setEditingBorrower] = useState(null);
+  const [adding, setAdding] = useState(false);
   const [deletingBorrower, setDeletingBorrower] = useState(null);
   const { loading, message, setMessage, borrowers, loadData } = usePnwcData(["borrowers"]);
   const cityOptions = uniqueValues(borrowers, "city");
@@ -22,14 +23,18 @@ export default function BorrowersPage() {
     .filter((borrower) => matchesValue(borrower.state, filters.state))
     .filter((borrower) => isWithinDateRange(borrower.createdAt, filters.from, filters.to));
 
-  async function saveBorrower(event) {
-    event.preventDefault();
-    await api(`/api/borrowers/${editingBorrower.id}`, {
-      method: "PATCH",
-      body: JSON.stringify(editingBorrower),
-    });
-    setEditingBorrower(null);
-    setMessage("Borrower updated.");
+  // Deep link: /borrowers?add=1 opens the add form.
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("add")) return;
+    const timer = window.setTimeout(() => {
+      setAdding(true);
+      window.history.replaceState(null, "", "/borrowers");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  async function refreshAfterSave(successMessage) {
+    setMessage(successMessage);
     await loadData();
   }
 
@@ -41,10 +46,6 @@ export default function BorrowersPage() {
     await loadData();
   }
 
-  function updateBorrower(key, value) {
-    setEditingBorrower((borrower) => ({ ...borrower, [key]: value }));
-  }
-
   function updateFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value }));
   }
@@ -53,7 +54,7 @@ export default function BorrowersPage() {
   const columns = "md:grid-cols-[minmax(180px,1.2fr)_150px_minmax(220px,2fr)_40px]";
 
   return (
-    <AppLayout activeView="Borrowers" search={search} onSearch={setSearch} loading={loading} message={message}>
+    <AppLayout activeView="Borrowers" search={search} onSearch={setSearch} loading={loading} message={message} actions={<button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><UserRoundPlus /><span>Add borrower</span></button>}>
       <FilterBar activeCount={activeFilterCount} onClear={() => setFilters({ city: "", state: "", from: "", to: "" })}>
         <Field label="City" value={filters.city} onChange={(value) => updateFilter("city", value)} options={["", ...cityOptions]} emptyLabel="All cities" />
         <Field label="State" value={filters.state} onChange={(value) => updateFilter("state", value)} options={["", ...stateOptions]} emptyLabel="All states" />
@@ -64,7 +65,7 @@ export default function BorrowersPage() {
         count={visibleBorrowers.length}
         contentClassName="grid gap-2.5 md:gap-0"
         emptyTitle={borrowers.length ? "No matching borrowers" : "No borrowers yet"}
-        empty={borrowers.length ? "Try a different search or clear the filters." : "Borrowers are added automatically when you lend equipment."}
+        empty={borrowers.length ? "Try a different search or clear the filters." : "Add a borrower here, or when you lend equipment."}
       >
         {visibleBorrowers.length ? (
           <>
@@ -77,7 +78,7 @@ export default function BorrowersPage() {
               const actions = (
                 <RecordActions
                   viewHref={`/borrowers/${borrower.id}`}
-                  onEdit={() => setEditingBorrower({ ...emptyBorrower, ...borrower })}
+                  onEdit={() => setEditingBorrower(borrower)}
                   onDelete={() => setDeletingBorrower(borrower)}
                   label={`Actions for ${borrower.name}`}
                 />
@@ -122,7 +123,8 @@ export default function BorrowersPage() {
           onConfirm={deleteBorrower}
         />
       )}
-      {editingBorrower && <BorrowerFormModal borrower={editingBorrower} onChange={updateBorrower} onClose={() => setEditingBorrower(null)} onSubmit={saveBorrower} />}
+      {editingBorrower && <BorrowerFormModal borrower={editingBorrower} borrowers={borrowers} onClose={() => setEditingBorrower(null)} onSaved={refreshAfterSave} />}
+      {adding && <BorrowerFormModal borrowers={borrowers} onClose={() => setAdding(false)} onSaved={refreshAfterSave} />}
     </AppLayout>
   );
 }

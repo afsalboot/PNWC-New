@@ -43,10 +43,15 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & npx.cmd cap sync android
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+# APK for installing directly, AAB for uploading to the Play Store.
 Push-Location "android"
 try {
-    & .\gradlew.bat assembleRelease --no-daemon --max-workers=2
+    & .\gradlew.bat assembleRelease bundleRelease --no-daemon --max-workers=2
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Pop-Location
 }
+
+Write-Host ""
+Write-Host "APK: android\app\build\outputs\apk\release\app-release.apk"
+Write-Host "AAB: android\app\build\outputs\bundle\release\app-release.aab"

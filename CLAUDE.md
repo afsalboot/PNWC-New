@@ -9,7 +9,8 @@ Hospital equipment lending app: lend equipment to borrowers, receive returns, tr
 - `npm run dev`: dev server
 - `npm run build`: production build (run it to verify changes; there is no test suite)
 - `npm run lint`: ESLint (must report 0 errors)
-- `npm run mobile:sync | mobile:open | mobile:debug | mobile:release`: Capacitor Android
+- `npm run mobile:sync | mobile:open | mobile:debug`: Capacitor Android
+- `npm run mobile:release` (with `CAP_SERVER_URL` set to the live URL): signed release APK and Play Store AAB, under `android/app/build/outputs/`
 
 ## Layout
 

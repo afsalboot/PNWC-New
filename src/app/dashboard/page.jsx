@@ -166,15 +166,16 @@ export default function DashboardPage() {
 }
 
 const chartColors = {
-  green: "#2d8668",
-  blue: "#3b7dd8",
-  red: "#c4553f",
-  violet: "#8b6bc7",
-  grid: "#e7ece8",
-  cursor: "#b6dcc9",
-  cursorFill: "#eef7f3",
-  ink: "#17231f",
-  muted: "#64736d",
+  // Mirrors the globals.css tokens (Recharts needs literal colours).
+  green: "#10a37f",
+  blue: "#2b53ff",
+  red: "#e5484d",
+  violet: "#9463ce",
+  grid: "#ebe8f2",
+  cursor: "#d9c8f3",
+  cursorFill: "#f5f1fc",
+  ink: "#1c1a2e",
+  muted: "#6b6782",
 };
 const axisTick = { fill: chartColors.muted, fontSize: 11, fontWeight: 500 };
 const legendStyle = { color: chartColors.muted, fontWeight: 500, fontSize: 12, paddingTop: 8 };
@@ -209,7 +210,7 @@ function DashboardStatCard({ icon: Icon, label, value, support, tone = "green", 
 }
 
 const quickActions = [
-  { href: "/transactions?issue=1", label: "Lend equipment", detail: "Start a new loan", icon: PackageOpen, tone: "bg-brand-900 text-white" },
+  { href: "/transactions?issue=1", label: "Lend equipment", detail: "Start a new loan", icon: PackageOpen, tone: "bg-accent-600 text-white" },
   { href: "/transactions", label: "Receive a return", detail: "Close an active loan", icon: RotateCcw, tone: "bg-brand-50 text-brand-700" },
   { href: "/borrowers", label: "Borrowers", detail: "Find a borrower", icon: UsersRound, tone: "bg-sky-50 text-sky-700" },
   { href: "/equipment", label: "Inventory", detail: "Check stock", icon: Boxes, tone: "bg-amber-50 text-amber-700" },

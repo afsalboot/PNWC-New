@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>PNWC · No connection</title>
+  <!--
+    TEMPLATE. capacitor.config.ts fills in the {{...}} placeholders and writes
+    native-shell/offline.html on every `cap sync` / `cap copy`.
+
+    Shown by Capacitor (server.errorPath) when the live site can't load:
+    no internet, server down, or an HTTP error on the main page. Must be
+    self-contained: with server.url set, Capacitor serves only this file
+    locally and sends every other request (images, scripts) to the network.
+  -->
+  <style>
+    :root {
+      --brand-900: #3b2468; --brand-800: #54317f; --brand-700: #683c9c; --brand-50: #f5f1fc; --brand-200: #d9c8f3;
+      --accent-600: #d4337f; --ink: #1c1a2e; --muted: #6b6782; --faint: #9592a8; --line: #e6e3ef;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #fff; color: var(--ink);
+      font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
+    main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      padding: max(2rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom)); }
+    .logo { position: relative; width: 56px; margin: 0 auto; }
+    .logo img { display: block; width: 100%; height: auto; }
+    .logo .heart { position: absolute; inset: 0; }
+    .name { display: block; width: 84px; height: auto; margin: 8px auto 0; }
+    .icon { margin: 40px auto 0; width: 72px; height: 72px; border-radius: 999px; display: grid; place-items: center;
+      background: var(--brand-50); color: var(--brand-700); box-shadow: inset 0 0 0 1px var(--brand-200); }
+    .icon svg { width: 32px; height: 32px; }
+    h1 { margin: 24px 0 0; font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+    p { margin: 8px auto 0; max-width: 20rem; color: var(--muted); font-size: 0.95rem; line-height: 1.6; }
+    button { margin-top: 28px; width: 100%; max-width: 20rem; min-height: 48px; border: 0; border-radius: 12px; cursor: pointer;
+      background: var(--brand-900); color: #fff; font: inherit; font-size: 1rem; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 6px 16px rgb(59 36 104 / 0.22); }
+    button:active { transform: scale(0.98); }
+    button[disabled] { opacity: 0.7; }
+    .spinner { width: 18px; height: 18px; border-radius: 999px; border: 2px solid rgb(255 255 255 / 0.35); border-top-color: #fff;
+      animation: spin 0.7s linear infinite; display: none; }
+    button[aria-busy="true"] .spinner { display: inline-block; }
+    .status { margin-top: 14px; min-height: 1.25rem; font-size: 0.8125rem; color: var(--faint); }
+    .status.warn { color: var(--accent-600); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="logo" aria-hidden="true">
+      <img src="{{LOGO_HANDS}}" alt="">
+      <img class="heart" src="{{LOGO_HEART}}" alt="">
+    </div>
+    <img class="name" src="{{LOGO_NAME}}" alt="PNWC">
+
+    <div class="icon" aria-hidden="true">
+      <!-- lucide wifi-off -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/>
+        <path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/>
+        <path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>
+      </svg>
+    </div>
+
+    <h1 id="title">No internet connection</h1>
+    <p id="detail">Check your Wi‑Fi or mobile data. PNWC will reconnect as soon as you're back online.</p>
+
+    <button id="retry" type="button">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="retry-label">Try again</span>
+    </button>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    (function () {
+      var target = {{SERVER_URL}};
+      var title = document.getElementById("title");
+      var detail = document.getElementById("detail");
+      var button = document.getElementById("retry");
+      var label = document.getElementById("retry-label");
+      var status = document.getElementById("status");
+      var busy = false;
+
+      // Note: Capacitor doesn't inject its JS bridge into this local page
+      // (only into the live site), so no plugins are available here. The
+      // native splash closes on its own short timer (capacitor.config.ts).
+
+      function describe() {
+        if (navigator.onLine) {
+          title.textContent = "Can't reach PNWC";
+          detail.textContent = "You're online, but the PNWC server isn't responding. Try again in a moment.";
+        } else {
+          title.textContent = "No internet connection";
+          detail.textContent = "Check your Wi‑Fi or mobile data. PNWC will reconnect as soon as you're back online.";
+        }
+      }
+
+      // Resolves true when the server answers. An opaque no-cors request is
+      // enough to tell "reachable" from "network error". Skipped when the
+      // page and server use different schemes (mixed content would block it).
+      function reachable() {
+        if (!target) return Promise.resolve(false);
+        var url = new URL(target);
+        if (url.protocol !== location.protocol) return Promise.resolve(navigator.onLine);
+        var controller = "AbortController" in window ? new AbortController() : null;
+        var timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+        return fetch(url.origin + "/?ping=" + Date.now(), { mode: "no-cors", cache: "no-store", signal: controller && controller.signal })
+          .then(function () { return true; }, function () { return false; })
+          .finally(function () { clearTimeout(timer); });
+      }
+
+      function setBusy(value) {
+        busy = value;
+        button.disabled = value;
+        button.setAttribute("aria-busy", value ? "true" : "false");
+        label.textContent = value ? "Connecting…" : "Try again";
+      }
+
+      function retry(manual) {
+        if (busy) return;
+        if (!target) {
+          status.className = "status warn";
+          status.textContent = "This build has no server address. Reinstall the app.";
+          return;
+        }
+        setBusy(true);
+        status.className = "status";
+        status.textContent = "";
+        reachable().then(function (ok) {
+          if (ok) {
+            location.replace(target);
+            return;
+          }
+          setBusy(false);
+          describe();
+          if (manual) {
+            status.className = "status warn";
+            status.textContent = navigator.onLine ? "Still can't reach the server." : "Still offline.";
+          }
+        });
+      }
+
+      describe();
+      button.addEventListener("click", function () { retry(true); });
+      window.addEventListener("online", function () { describe(); retry(false); });
+      window.addEventListener("offline", describe);
+      // Quiet background check, in case the "online" event doesn't fire.
+      setInterval(function () { if (!document.hidden) retry(false); }, 10000);
+    })();
+  </script>
+</body>
+</html>

@@ -11,10 +11,10 @@ const pillTones = {
   rented: "bg-sky-50 text-sky-700 ring-sky-200",
   partial: "bg-amber-50 text-amber-800 ring-amber-200",
   fair: "bg-amber-50 text-amber-800 ring-amber-200",
-  returned: "bg-brand-50 text-brand-700 ring-brand-200",
-  available: "bg-brand-50 text-brand-700 ring-brand-200",
-  excellent: "bg-brand-50 text-brand-700 ring-brand-200",
-  good: "bg-brand-50 text-brand-700 ring-brand-200",
+  returned: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  available: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  excellent: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  good: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   maintenance: "bg-rose-50 text-rose-700 ring-rose-200",
   repairneeded: "bg-rose-50 text-rose-700 ring-rose-200",
 };
@@ -97,7 +97,7 @@ export function FilterBar({ children, activeCount = 0, onClear }) {
         <button type="button" className="btn btn-ghost btn-sm -ml-1 px-2 text-ink" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
           <SlidersHorizontal className="text-muted" />
           <span>Filters</span>
-          {activeCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-brand-900 px-1.5 text-xs leading-5 font-semibold text-white">{activeCount}</span>}
+          {activeCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent-600 px-1.5 text-xs leading-5 font-semibold text-white">{activeCount}</span>}
           <ChevronRight className={`text-muted transition-transform ${open ? "rotate-90" : ""}`} />
         </button>
         {activeCount > 0 && onClear && <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>Clear all</button>}

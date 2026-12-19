@@ -25,16 +25,16 @@ Hospital equipment lending app: lend equipment to borrowers, receive returns, tr
   - `display.jsx`: `Pill`, `SectionHeader`, `DataPanel`, `EmptyState`, `FilterBar`, `DetailPage`, `DetailGrid`, `ProductList`, `StatTile`, `TransactionList`, `PageSkeleton`.
   - `Popover.jsx`: anchored popover on desktop, bottom sheet on phones; also `useIsMobile`, `useBodyScrollLock`.
   - Feature modals: `IssueModal` (lend flow), `EquipmentModal`, `BulkEquipmentModal`, `BorrowerFormModal`, `TeamManagement`.
-  - `constants.js`: `views` (navigation), `api()` fetch helper, `formatDate`, option lists.
+  - `constants.js`: `views` (navigation), `api()` fetch helper, `request()` (fetch that turns network failures into readable "You're offline" / "Can't reach the server" errors with `error.network = true`), `formatDate`, option lists. Never call `fetch` directly in client code; use `api()` or `request()`.
   - `usePnwcData.js`: loads dashboard, borrowers, equipment, transactions and users for a page.
-  - `NativeShell.jsx`: mounted once in the root layout. Handles the status bar, splash hide, Android back button (closes an open modal or sheet first), keyboard state (`data-keyboard="open"` on `<html>`, which hides the bottom bar) and the offline banner.
+  - `NativeShell.jsx`: mounted once in the root layout. Handles the animated launch splash (`AnimatedSplash.jsx`, once per app launch; preview in a browser with `?splash=1`; images in `public/splash/`), the status bar, Android back button (closes an open modal or sheet first), keyboard state (`data-keyboard="open"` on `<html>`, which hides the bottom bar) and the offline banner.
   - `native.js`: `hapticSuccess`, `hapticTap`, `isNativeApp`, `saveAndShareFile` (saves to Documents/PNWC and opens the share sheet in the app; downloads in a browser). Every helper is a no-op or falls back in a browser.
 
 ## Design system
 
 Tokens live in `src/app/globals.css` under `@theme`, so they work as Tailwind utilities:
 
-- Colours: `brand-50…950` (deep hospital green; `brand-900` = #143e34 is the primary), plus neutrals `canvas` (page bg), `surface` (cards), `subtle` (inset bg), `line` / `line-strong` (borders), `ink` / `ink-soft` (text), `muted` / `faint` (secondary text). For status tones use Tailwind's `sky`, `amber` and `rose`.
+- Colours follow the logo with a 60:30:10 split: 60% neutrals, 30% `brand-50…950` (violet; `brand-900` = #3b2468 is the sidebar and primary button colour), 10% `accent-50…950` (pink; the Lend action, active navigation, highlights). `logo-pink`, `logo-violet`, `logo-blue` and `logo-heart` are the raw logo colours, for gradients. Use `emerald` for good or available statuses. Neutrals are `canvas` (page bg), `surface` (cards), `subtle` (inset bg), `line` / `line-strong` (borders), `ink` / `ink-soft` (text), `muted` / `faint` (secondary text). For status tones use Tailwind's `sky`, `amber` and `rose`.
 - Radius tokens are `rounded-card` and `rounded-control`. Shadow tokens are `shadow-card`, `shadow-raised` and `shadow-overlay`. Font tokens are `font-sans` and `font-display`.
 - Component classes (in `@layer components`): `btn` + `btn-primary | btn-secondary | btn-ghost | btn-danger | btn-danger-outline`, plus `btn-sm` and `btn-icon`. Other classes: `input`, `label`, `card`, `eyebrow`, `badge`, `skeleton`, `native-required`.
 
@@ -64,5 +64,7 @@ Breakpoints: phone < 640 (`sm`), tablet 768–1023 (`md`), desktop ≥ 1024 (`lg
 - Deep links: `/transactions?issue=1` opens the lend modal, `/equipment?add=1` opens add equipment, and `/equipment?bulk=1` opens bulk import. `LendAction` dispatches the `openIssueEquipment` window event when you are already on Transactions.
 - Page files (`page.jsx`) may export only the default component. Put shared components in `src/components/app/`.
 - `next/image`: use `preload`, not the deprecated `priority`. User-uploaded Cloudinary photos currently use `<img>`, which causes lint warnings but is allowed.
-- Run `cap sync` with `CAP_SERVER_URL` set (the live URL), or the synced Android config loses its `server.url`. `webDir` is `out/`, which needs at least an `index.html`.
+- Run `cap sync` with `CAP_SERVER_URL` set (the live URL), or the synced Android config loses its `server.url`.
+- The Android app loads the live site. `webDir` is `native-shell/`. Its `offline.html` is generated on every sync from `scripts/native/offline.template.html` (live URL and logo inlined; Capacitor serves only that one file locally, so it must be self-contained) and is shown via `server.errorPath` when the site can't load. It retries on its own when the connection returns. Capacitor's JS bridge is not available on that page.
+- In the app, an inline `splashGuard` script in `layout.jsx` hides the page until `AnimatedSplash` shows, which is why the native splash (`launchShowDuration`) can stay short.
 - Don't run `git stash` in this repo: Android Studio/Gradle can lock files under `android/`, which leaves a stash half-applied.

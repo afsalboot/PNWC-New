@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { request } from "@/components/app/constants";
 
 export const AuthContext = createContext(null);
 
@@ -19,7 +20,7 @@ export function AuthProvider({ children }) {
 
     async function loadUser() {
       try {
-        const response = await fetch("/api/auth/me", { cache: "no-store" });
+        const response = await request("/api/auth/me", { cache: "no-store" });
         const data = await response.json().catch(() => ({}));
         if (!mounted) return;
         setUser(response.ok ? data.user : null);
@@ -30,6 +31,11 @@ export function AuthProvider({ children }) {
         if (response.ok && isAuthPage) {
           router.replace("/dashboard");
         }
+      } catch (error) {
+        if (!error.network) throw error;
+        // Offline or server unreachable: keep the current page (the session
+        // cookie may still be valid) and check again once the device reconnects.
+        window.addEventListener("online", retryWhenOnline, { once: true });
       } finally {
         if (mounted) {
           setLoading(false);
@@ -37,14 +43,19 @@ export function AuthProvider({ children }) {
       }
     }
 
+    function retryWhenOnline() {
+      if (mounted) loadUser();
+    }
+
     loadUser();
     return () => {
       mounted = false;
+      window.removeEventListener("online", retryWhenOnline);
     };
   }, [isAuthPage, router]);
 
   const login = useCallback(async function login(payload) {
-    const response = await fetch("/api/auth/login", {
+    const response = await request("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -64,13 +75,14 @@ export function AuthProvider({ children }) {
   }, [router]);
 
   const logout = useCallback(async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    // Throws a readable error when offline; the session stays until it works.
+    await request("/api/auth/logout", { method: "POST" });
     setUser(null);
     router.replace("/login");
   }, [router]);
 
   const refreshUser = useCallback(async function refreshUser() {
-    const response = await fetch("/api/auth/me", { cache: "no-store" });
+    const response = await request("/api/auth/me", { cache: "no-store" });
     const data = await response.json().catch(() => ({}));
     setUser(response.ok ? data.user : null);
     return data.user;

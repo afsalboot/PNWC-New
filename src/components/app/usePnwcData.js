@@ -39,7 +39,12 @@ export function usePnwcData() {
     const timer = window.setTimeout(() => {
       loadData();
     }, 0);
-    return () => window.clearTimeout(timer);
+    // Refresh after the connection comes back (data may be stale or missing).
+    window.addEventListener("online", loadData);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", loadData);
+    };
   }, [loadData]);
 
   return {

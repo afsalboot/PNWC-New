@@ -5,18 +5,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { App } from "@capacitor/app";
 import { Keyboard } from "@capacitor/keyboard";
 import { Network } from "@capacitor/network";
-import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { WifiOff } from "lucide-react";
+import { AnimatedSplash } from "./AnimatedSplash";
 import { isNativeApp } from "./native";
 
-// Matches brand-900 and the viewport themeColor in layout.jsx.
-const statusBarColor = "#143e34";
+// Light bar with dark icons, matching the white top bar. Android 15+ draws
+// edge to edge and ignores the colour, so the icons must suit a light page.
+const statusBarColor = "#ffffff";
 const rootPaths = ["/dashboard", "/login", "/account-access"];
 
 /**
  * Native glue for the Capacitor shell, mounted once in the root layout:
- * status bar colour, splash hide, Android back button, keyboard state
+ * animated launch splash, status bar colour, Android back button, keyboard state
  * (`data-keyboard` on <html>) and an offline banner (shown in browsers too).
  */
 export function NativeShell() {
@@ -45,9 +46,8 @@ export function NativeShell() {
       .catch(() => {});
 
     if (isNativeApp()) {
-      StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+      StatusBar.setStyle({ style: Style.Light }).catch(() => {});
       StatusBar.setBackgroundColor({ color: statusBarColor }).catch(() => {});
-      SplashScreen.hide().catch(() => {});
 
       keep(
         App.addListener("backButton", ({ canGoBack }) => {
@@ -77,8 +77,15 @@ export function NativeShell() {
     };
   }, [router]);
 
-  if (!offline) return null;
+  return (
+    <>
+      <AnimatedSplash />
+      {offline && <OfflineBanner />}
+    </>
+  );
+}
 
+function OfflineBanner() {
   return (
     <div role="status" className="fixed inset-x-0 top-0 z-[1300] bg-amber-500 pt-[env(safe-area-inset-top)] text-amber-950 shadow-raised">
       <p className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-4 py-2 text-sm font-medium">

@@ -41,8 +41,10 @@ export function AppLayout({ activeView, title, description, actions, search, onS
   const { user, logout } = useAuth();
   const [topBarHidden, setTopBarHidden] = useState(false);
   const [dismissedMessage, setDismissedMessage] = useState("");
+  const [shellMessage, setShellMessage] = useState("");
+  const shownMessage = shellMessage || message;
   const showSearch = searchableViews.includes(activeView) && typeof onSearch === "function";
-  const showMessage = !loading && Boolean(message) && message !== dismissedMessage;
+  const showMessage = Boolean(shellMessage) || (!loading && Boolean(message) && message !== dismissedMessage);
   const heading = title || pageTitles[activeView] || activeView;
   const subheading = description ?? viewDescriptions[activeView];
 
@@ -62,7 +64,7 @@ export function AppLayout({ activeView, title, description, actions, search, onS
       <Sidebar activeView={activeView} user={user} />
 
       <div className="min-w-0 md:pl-[84px] lg:pl-64">
-        <TopBar activeView={activeView} heading={heading} user={user} logout={logout} hidden={topBarHidden} />
+        <TopBar activeView={activeView} heading={heading} user={user} logout={logout} onError={setShellMessage} hidden={topBarHidden} />
 
         <main className="mx-auto w-full max-w-7xl min-w-0 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 md:pb-12 lg:px-8">
           <header className="mb-5 flex min-w-0 flex-col gap-4 sm:mb-6 lg:flex-row lg:items-end lg:justify-between">
@@ -81,8 +83,13 @@ export function AppLayout({ activeView, title, description, actions, search, onS
           {showMessage && (
             <div className="mb-4 flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-sm font-medium text-brand-800 animate-pop-in" role="status">
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">{message}</span>
-              <button type="button" className="-my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-lg text-brand-700 hover:bg-brand-100" onClick={() => setDismissedMessage(message)} aria-label="Dismiss message">
+              <span className="min-w-0 flex-1">{shownMessage}</span>
+              <button
+                type="button"
+                className="-my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-lg text-brand-700 hover:bg-brand-100"
+                onClick={() => (shellMessage ? setShellMessage("") : setDismissedMessage(message))}
+                aria-label="Dismiss message"
+              >
                 <X className="size-4" />
               </button>
             </div>
@@ -123,7 +130,7 @@ function SearchInput({ value, onChange, placeholder }) {
   );
 }
 
-function TopBar({ activeView, heading, user, logout, hidden }) {
+function TopBar({ activeView, heading, user, logout, onError, hidden }) {
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -131,6 +138,8 @@ function TopBar({ activeView, heading, user, logout, hidden }) {
     setLoggingOut(true);
     try {
       await logout();
+    } catch (error) {
+      onError(error.message || "Could not sign out. Please try again.");
     } finally {
       setLoggingOut(false);
     }

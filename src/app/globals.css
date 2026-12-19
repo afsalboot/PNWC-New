@@ -4,7 +4,7 @@
  * PNWC design system
  * ------------------
  * Tokens live in @theme so they become Tailwind utilities
- * (bg-brand-700, text-ink, border-line, shadow-card, rounded-card ...).
+ * (bg-brand-700, bg-accent-500, text-ink, border-line, shadow-card, rounded-card ...).
  * Element defaults live in @layer base and reusable primitives in
  * @layer components, so plain utilities always win without `!important`.
  */
@@ -13,36 +13,62 @@
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* Brand: deep hospital green */
-  --color-brand-50: #eef7f3;
-  --color-brand-100: #d9eee4;
-  --color-brand-200: #b6dcc9;
-  --color-brand-300: #88c3a8;
-  --color-brand-400: #52a283;
-  --color-brand-500: #2d8668;
-  --color-brand-600: #216e55;
-  --color-brand-700: #1b5a47;
-  --color-brand-800: #17493b;
-  --color-brand-900: #143e34;
-  --color-brand-950: #0a231d;
+  /*
+   * Colours come from the logo and follow 60:30:10:
+   *   60%  neutrals   canvas / surface / line / ink (lavender-tinted)
+   *   30%  brand      violet: sidebar, primary buttons, selection, icons
+   *   10%  accent     pink: Lend action, active navigation, highlights
+   * Status colours stay semantic: emerald (good), sky (on loan),
+   * amber (attention), rose (problem).
+   */
+  --color-logo-pink: #ea4f9d;
+  --color-logo-violet: #9463ce;
+  --color-logo-blue: #2b53ff;
+  --color-logo-heart: #fe0000;
 
-  /* Neutrals (green-tinted greys) */
-  --color-canvas: #f3f5f2;
+  /* Brand (30%): violet from the logo's hands and lettering */
+  --color-brand-50: #f5f1fc;
+  --color-brand-100: #ebe2f9;
+  --color-brand-200: #d9c8f3;
+  --color-brand-300: #bfa3ea;
+  --color-brand-400: #a580dd;
+  --color-brand-500: #9463ce;
+  --color-brand-600: #7d4cb8;
+  --color-brand-700: #683c9c;
+  --color-brand-800: #54317f;
+  --color-brand-900: #3b2468;
+  --color-brand-950: #231542;
+
+  /* Accent (10%): pink from the top of the logo lettering */
+  --color-accent-50: #fdf1f7;
+  --color-accent-100: #fbe1ee;
+  --color-accent-200: #f7c3dd;
+  --color-accent-300: #f29bc5;
+  --color-accent-400: #ee74b0;
+  --color-accent-500: #ea4f9d;
+  --color-accent-600: #d4337f;
+  --color-accent-700: #b02566;
+  --color-accent-800: #8e2054;
+  --color-accent-900: #741d47;
+  --color-accent-950: #440b27;
+
+  /* Neutrals (60%): lavender-tinted greys */
+  --color-canvas: #f6f5fa;
   --color-surface: #ffffff;
-  --color-subtle: #f7f9f7;
-  --color-line: #e2e8e3;
-  --color-line-strong: #cbd6ce;
-  --color-ink: #17231f;
-  --color-ink-soft: #34453f;
-  --color-muted: #64736d;
-  --color-faint: #8b9893;
+  --color-subtle: #f9f8fc;
+  --color-line: #e6e3ef;
+  --color-line-strong: #d2cde0;
+  --color-ink: #1c1a2e;
+  --color-ink-soft: #3a3650;
+  --color-muted: #6b6782;
+  --color-faint: #9592a8;
 
   --radius-card: 1.125rem;
   --radius-control: 0.75rem;
 
-  --shadow-card: 0 1px 2px rgb(20 48 40 / 0.04), 0 6px 20px rgb(20 48 40 / 0.05);
-  --shadow-raised: 0 2px 6px rgb(20 48 40 / 0.06), 0 16px 40px rgb(20 48 40 / 0.12);
-  --shadow-overlay: 0 24px 64px rgb(8 28 22 / 0.24);
+  --shadow-card: 0 1px 2px rgb(40 30 80 / 0.04), 0 6px 20px rgb(40 30 80 / 0.05);
+  --shadow-raised: 0 2px 6px rgb(40 30 80 / 0.06), 0 16px 40px rgb(40 30 80 / 0.12);
+  --shadow-overlay: 0 24px 64px rgb(20 12 50 / 0.24);
 
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-pop-in: pop-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -96,7 +122,7 @@
   /* Thin, unobtrusive scrollbars instead of hidden ones */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #c3cfc8 transparent;
+    scrollbar-color: #cfcadf transparent;
   }
 
   /* Hide number spinners: quantity inputs use their own layout */
@@ -107,6 +133,11 @@
   }
   input[type="number"] {
     -moz-appearance: textfield;
+  }
+
+  /* Set by the splashGuard script in layout.jsx (Android app, first load). */
+  html.splash-pending body > :not(.splash) {
+    visibility: hidden;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -153,7 +184,7 @@
   .btn-primary {
     background: var(--color-brand-900);
     color: #fff;
-    box-shadow: 0 6px 16px rgb(20 62 52 / 0.18);
+    box-shadow: 0 6px 16px rgb(59 36 104 / 0.22);
   }
   .btn-primary:not(:disabled):hover {
     background: var(--color-brand-800);
@@ -237,12 +268,12 @@
     color: var(--color-faint);
   }
   .input:hover:not(:disabled):not(:focus) {
-    border-color: #aebfb5;
+    border-color: #bdb6d1;
   }
   .input:focus,
   .input[data-open="true"] {
     border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 3px rgb(45 134 104 / 0.16);
+    box-shadow: 0 0 0 3px rgb(148 99 206 / 0.2);
   }
   .input[aria-invalid="true"] {
     border-color: #d0574a;
@@ -314,8 +345,83 @@
   /* ---------- Skeletons ---------- */
   .skeleton {
     border-radius: 0.5rem;
-    background: linear-gradient(90deg, #e8ede9 25%, #f3f6f3 50%, #e8ede9 75%);
+    background: linear-gradient(90deg, #ebe8f2 25%, #f5f3f9 50%, #ebe8f2 75%);
     background-size: 200% 100%;
     animation: var(--animate-shimmer);
   }
+
+  /* Launch splash (AnimatedSplash.jsx). Hands rise, heart pops and beats,
+     then the name and tagline reveal last. */
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--color-surface);
+    padding: env(safe-area-inset-top) 1.5rem env(safe-area-inset-bottom);
+  }
+  .splash[data-state="loading"] *,
+  .splash[data-state="loading"] *::before {
+    animation-play-state: paused;
+  }
+  .splash[data-state="leaving"] {
+    pointer-events: none;
+    animation: splash-exit 420ms ease-in both;
+  }
+  .splash-glow {
+    position: absolute;
+    inset: -20%;
+    background:
+      radial-gradient(40% 30% at 50% 50%, rgb(148 99 206 / 0.16), transparent 70%),
+      radial-gradient(28% 20% at 50% 44%, rgb(234 79 157 / 0.12), transparent 70%);
+    animation: splash-glow 1600ms ease-out both;
+  }
+  .splash-hands {
+    animation: splash-rise 760ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .splash-heart {
+    transform-origin: 50% 18%;
+    animation:
+      splash-pop 620ms cubic-bezier(0.3, 1.5, 0.5, 1) 520ms both,
+      splash-beat 900ms ease-in-out 1350ms 2;
+  }
+  .splash-name {
+    animation: splash-reveal 650ms cubic-bezier(0.2, 0.8, 0.2, 1) 1250ms both;
+  }
+  .splash-tagline {
+    animation: splash-tagline 500ms ease-out 1750ms both;
+  }
+}
+
+@keyframes splash-glow {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splash-rise {
+  from { opacity: 0; transform: translateY(28px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splash-pop {
+  0% { opacity: 0; transform: translateY(-18px) scale(0.3); }
+  60% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes splash-beat {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.12); }
+  45% { transform: scale(0.97); }
+  60% { transform: scale(1.07); }
+}
+@keyframes splash-reveal {
+  from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(14px); }
+  to { opacity: 1; clip-path: inset(0); transform: none; }
+}
+@keyframes splash-tagline {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splash-exit {
+  to { opacity: 0; transform: scale(1.03); }
 }

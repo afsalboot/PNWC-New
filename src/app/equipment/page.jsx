@@ -144,7 +144,7 @@ function EquipmentCard({ item, onEdit, onDelete }) {
           <Pill>{item.status}</Pill>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-          <span className={`block h-full rounded-full ${percent > 30 ? "bg-brand-500" : percent > 0 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${percent}%` }} />
+          <span className={`block h-full rounded-full ${percent > 30 ? "bg-emerald-500" : percent > 0 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${percent}%` }} />
         </div>
         <span className="text-xs text-muted">Condition: <b className="font-medium text-ink-soft">{item.condition || "Not recorded"}</b></span>
       </div>

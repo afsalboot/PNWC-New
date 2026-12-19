@@ -1,48 +1,40 @@
 import Image from "next/image";
-import { ShieldCheck } from "lucide-react";
 
 /**
- * Shared frame for signed-out screens (login, account access).
- * Phones: single column. Desktop (lg): form on the left, brand panel on the right.
+ * Shared frame for signed-out screens (login, account access): the logo and
+ * name centred on top, a title, the content in a card, and an optional
+ * footer line under the card. Phones drop the card chrome and use the full
+ * width; from `sm` the content sits in a centred card.
  */
-export function AuthFrame({ badge = "Secure access", aside, children }) {
+export function AuthFrame({ title, description, footer, wide = false, children }) {
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-canvas px-4 py-6 sm:px-6 lg:py-10">
-      <div className="pointer-events-none absolute -top-32 -left-32 size-96 rounded-full bg-brand-100 opacity-70 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-40 -bottom-40 size-[30rem] rounded-full bg-sky-100 opacity-60 blur-3xl" aria-hidden="true" />
+    <main className="flex min-h-dvh flex-col items-center bg-surface px-5 pt-[max(3rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:justify-center sm:bg-canvas sm:py-12">
+      <div className={`w-full ${wide ? "max-w-md" : "max-w-sm"}`}>
+        <header className="mb-8 text-center">
+          <LogoLockup />
+          <h1 className="mt-7 mb-0 font-display text-2xl font-bold tracking-tight text-ink">{title}</h1>
+          {description && <p className="mx-auto mt-2 mb-0 max-w-xs text-sm leading-6 text-muted">{description}</p>}
+        </header>
 
-      <section className="relative z-10 grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] border border-white bg-surface shadow-overlay lg:min-h-[640px] lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
-        <div className="flex min-w-0 flex-col">
-          <header className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-8 sm:pt-7 lg:px-12">
-            <div className="flex min-w-0 items-center gap-3">
-              <Image className="size-11 shrink-0 rounded-xl border border-line object-cover" src="/Logo.jpeg" alt="PNWC logo" width={44} height={44} preload />
-              <div className="min-w-0">
-                <strong className="block text-base leading-tight tracking-[0.08em] text-brand-900">PNWC</strong>
-                <span className="block truncate text-xs text-muted">Equipment lending workspace</span>
-              </div>
-            </div>
-            <span className="badge shrink-0 bg-brand-50 text-brand-700 ring-1 ring-brand-200 ring-inset before:hidden">
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
-              <span className="hidden min-[400px]:inline">{badge}</span>
-            </span>
-          </header>
+        <div className="sm:rounded-card sm:border sm:border-line sm:bg-surface sm:p-8 sm:shadow-card">{children}</div>
 
-          <div className="flex flex-1 items-center px-5 py-10 sm:px-8 sm:py-12 lg:px-12">
-            <div className="mx-auto w-full max-w-[420px]">{children}</div>
-          </div>
+        {footer && <div className="mt-6 text-center text-sm text-muted">{footer}</div>}
+      </div>
 
-          <footer className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line px-5 py-4 text-xs text-faint sm:px-8 lg:px-12">
-            <span>PNWC equipment lending</span>
-            <span>Authorised team members only</span>
-          </footer>
-        </div>
-
-        <aside className="relative hidden overflow-hidden bg-brand-900 p-10 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full border-[48px] border-white/5" aria-hidden="true" />
-          <div className="pointer-events-none absolute right-12 bottom-28 size-28 rotate-12 rounded-[28px] border border-white/10 bg-white/[0.03]" aria-hidden="true" />
-          {aside}
-        </aside>
-      </section>
+      <p className="mt-auto mb-0 pt-10 text-center text-xs text-faint sm:mt-10 sm:pt-0">PNWC equipment lending · Authorised team members only</p>
     </main>
+  );
+}
+
+/** Logo mark (hands and heart) over the PNWC wordmark, from the splash images. */
+function LogoLockup() {
+  return (
+    <div className="mx-auto flex w-24 flex-col items-center">
+      <div className="relative w-16">
+        <Image className="h-auto w-full" src="/splash/logo-hands.png" width={480} height={516} alt="" unoptimized preload />
+        <Image className="absolute inset-0 h-auto w-full" src="/splash/logo-heart.png" width={480} height={516} alt="" unoptimized preload />
+      </div>
+      <Image className="mt-2 h-auto w-full" src="/splash/logo-name.png" width={480} height={118} alt="PNWC" unoptimized preload />
+    </div>
   );
 }

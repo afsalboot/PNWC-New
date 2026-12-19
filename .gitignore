@@ -44,3 +44,6 @@ android/keystore.properties
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# written by capacitor.config.ts on cap sync (from scripts/native/)
+/native-shell/offline.html

@@ -111,6 +111,8 @@ function ProfileForm({ user, logout, refreshUser, setMessage }) {
     setLoggingOut(true);
     try {
       await logout();
+    } catch (error) {
+      setMessage(error.message || "Could not sign out. Please try again.");
     } finally {
       setLoggingOut(false);
     }

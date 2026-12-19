@@ -80,7 +80,7 @@ export function Sidebar({ activeView, user }) {
         <LendAction
           activeView={activeView}
           aria-label="Lend equipment"
-          className="flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-xl bg-brand-200 px-2 text-[11px] font-semibold text-brand-950 no-underline shadow-[0_8px_20px_rgb(0_0_0/0.18)] transition-colors hover:bg-brand-100 lg:flex-row lg:gap-2.5 lg:text-sm"
+          className="flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-xl bg-accent-600 px-2 text-[11px] font-semibold text-white no-underline shadow-[0_8px_20px_rgb(234_79_157/0.35)] transition-colors hover:bg-accent-700 lg:flex-row lg:gap-2.5 lg:text-sm"
         >
           <Plus className="size-5" strokeWidth={2.5} aria-hidden="true" />
           <span className="lg:hidden">Lend</span>
@@ -102,7 +102,7 @@ export function Sidebar({ activeView, user }) {
             >
               <Icon className="size-5 shrink-0" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
               <span className="max-w-full truncate">{view.label}</span>
-              {active && <span className="ml-auto hidden size-1.5 rounded-full bg-brand-300 lg:block" aria-hidden="true" />}
+              {active && <span className="ml-auto hidden size-1.5 rounded-full bg-accent-400 lg:block" aria-hidden="true" />}
             </Link>
           );
         })}
@@ -139,9 +139,9 @@ export function BottomNav({ activeView, user }) {
         key={view.href}
         href={view.href}
         aria-current={active ? "page" : undefined}
-        className={`flex min-w-0 touch-manipulation flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium no-underline ${active ? "text-brand-900" : "text-muted"}`}
+        className={`flex min-w-0 touch-manipulation flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium no-underline ${active ? "text-accent-700" : "text-muted"}`}
       >
-        <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-brand-100" : ""}`}>
+        <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${active ? "bg-accent-100" : ""}`}>
           <Icon className="size-5" strokeWidth={active ? 2.4 : 2} aria-hidden="true" />
         </span>
         <span className="max-w-full truncate">{view.label}</span>
@@ -150,14 +150,14 @@ export function BottomNav({ activeView, user }) {
   }
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(20_48_40/0.06)] backdrop-blur-md in-data-[keyboard=open]:hidden md:hidden" aria-label="Primary">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgb(40_30_80/0.06)] backdrop-blur-md in-data-[keyboard=open]:hidden md:hidden" aria-label="Primary">
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-1">
         {items.slice(0, middle).map(renderTab)}
         <div className="flex justify-center">
           <LendAction
             activeView={activeView}
             aria-label="Lend equipment"
-            className="-mt-6 grid size-14 touch-manipulation place-items-center rounded-2xl bg-brand-900 text-white no-underline shadow-[0_10px_24px_rgb(20_62_52/0.35)] ring-4 ring-canvas transition-transform active:scale-95"
+            className="-mt-6 grid size-14 touch-manipulation place-items-center rounded-2xl bg-linear-135 from-accent-500 via-brand-500 to-logo-blue text-white no-underline shadow-[0_10px_24px_rgb(234_79_157/0.35)] ring-4 ring-canvas transition-transform active:scale-95"
           >
             <Plus className="size-6" strokeWidth={2.6} aria-hidden="true" />
           </LendAction>

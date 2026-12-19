@@ -65,8 +65,28 @@ export function formatRole(role) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+export const offlineMessage = "You're offline. Check your internet connection and try again.";
+export const unreachableMessage = "Can't reach the PNWC server. Try again in a moment.";
+
+/**
+ * fetch() that turns a network failure (offline, server unreachable) into an
+ * Error with a readable message and `network: true`, instead of the browser's
+ * "Failed to fetch" TypeError. HTTP errors still resolve as usual.
+ */
+export async function request(input, init) {
+  try {
+    return await fetch(input, init);
+  } catch (cause) {
+    if (cause?.name === "AbortError") throw cause;
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    const error = new Error(offline ? offlineMessage : unreachableMessage, { cause });
+    error.network = true;
+    throw error;
+  }
+}
+
 export async function api(path, options) {
-  const response = await fetch(path, {
+  const response = await request(path, {
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
     ...options,
@@ -82,7 +102,7 @@ export async function uploadImage(file, folder) {
   const formData = new FormData();
   formData.append("image", file);
   formData.append("folder", folder);
-  const response = await fetch("/api/upload", {
+  const response = await request("/api/upload", {
     method: "POST",
     body: formData,
   });

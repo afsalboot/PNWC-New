@@ -1,59 +1,25 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Boxes, Check, Minus, PackageOpen, Plus, Search, Trash2, UserRoundCheck, UserRoundPlus, X } from "lucide-react";
+import { ArrowLeft, Boxes, Check, Minus, PackageOpen, Plus, Search, Trash2, UserRoundPlus, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { api, emptyBorrower, emptyTransaction, thumbnailUrl } from "./constants";
-import { Dropdown, Field, FormAlert, LoadingButton, Modal, ModalFooter, ReadOnlyField, TextArea } from "./ui";
+import { api, emptyBorrower, thumbnailUrl } from "./constants";
+import { Avatar } from "./navigation";
+import { Dropdown, Field, FormAlert, LoadingButton, Modal, ModalFooter, TextArea } from "./ui";
 
 export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
   const { user } = useAuth();
-  const borrowerSearchRef = useRef(null);
-  const [borrowerSearch, setBorrowerSearch] = useState("");
-  const [borrowerForm, setBorrowerForm] = useState(emptyBorrower);
-  const [transactionForm, setTransactionForm] = useState({ ...emptyTransaction, items: [], issuedBy: "" });
+  const [items, setItems] = useState([]);
+  const [notes, setNotes] = useState("");
+  const [borrowerId, setBorrowerId] = useState("");
+  const [newBorrower, setNewBorrower] = useState(null); // form values while adding a borrower
+  const [createdBorrower, setCreatedBorrower] = useState(null); // added here, before the list reloads
   const [formError, setFormError] = useState("");
   const [clearedItems, setClearedItems] = useState(null);
   const [saving, setSaving] = useState(false);
-  const availableEquipment = equipment.filter((equipment) => equipment.status === "Available" && Number(equipment.availableStock || 0) > 0);
-  const normalizedBorrowerSearch = borrowerSearch.trim().toLowerCase();
-  const matchedBorrower = normalizedBorrowerSearch
-    ? borrowers.find((borrower) => (
-        borrower.phone?.toLowerCase().includes(normalizedBorrowerSearch)
-        || borrower.name?.toLowerCase().includes(normalizedBorrowerSearch)
-        || borrower.borrowerId?.toLowerCase().includes(normalizedBorrowerSearch)
-        || borrower.code?.toLowerCase().includes(normalizedBorrowerSearch)
-      ))
-    : null;
-  const isNewBorrower = Boolean(borrowerSearch.trim()) && !matchedBorrower;
-
-  function updateBorrower(key, value) {
-    setBorrowerForm((form) => ({ ...form, [key]: value }));
-  }
-
-  function updateBorrowerSearch(value) {
-    setBorrowerSearch(value);
-    setBorrowerForm((form) => {
-      const trimmedValue = value.trim();
-      if (/^\d/.test(trimmedValue)) {
-        return { ...form, phone: trimmedValue };
-      }
-      return { ...form, name: value };
-    });
-  }
-
-  function updateTransaction(key, value) {
-    setFormError("");
-    setTransactionForm((form) => ({ ...form, [key]: value }));
-  }
-
-  function updateItem(index, key, value) {
-    setFormError("");
-    setTransactionForm((form) => ({
-      ...form,
-      items: form.items.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item),
-    }));
-  }
+  const availableEquipment = equipment.filter((item) => item.status === "Available" && Number(item.availableStock || 0) > 0);
+  const selectedBorrower = borrowers.find((borrower) => borrower.id === borrowerId) || (createdBorrower?.id === borrowerId ? createdBorrower : null);
+  const totalUnits = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 
   useEffect(() => {
     if (!clearedItems) return;
@@ -61,187 +27,166 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
     return () => window.clearTimeout(timer);
   }, [clearedItems]);
 
+  function findEquipment(id) {
+    return equipment.find((item) => item.id === id);
+  }
+
   function addItem(equipmentId) {
-    if (transactionForm.items.some((item) => item.equipmentId === equipmentId)) {
+    if (items.some((item) => item.equipmentId === equipmentId)) {
       setFormError("This equipment is already selected.");
       return false;
     }
     setFormError("");
     setClearedItems(null);
-    setTransactionForm((form) => ({ ...form, items: [...form.items, { equipmentId, quantity: 1 }] }));
+    setItems((current) => [...current, { equipmentId, quantity: 1 }]);
     return true;
   }
 
+  function updateQuantity(index, quantity) {
+    setFormError("");
+    setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, quantity } : item));
+  }
+
   function removeItem(index) {
-    setTransactionForm((form) => ({ ...form, items: form.items.filter((_, itemIndex) => itemIndex !== index) }));
+    setItems((current) => current.filter((_, itemIndex) => itemIndex !== index));
   }
 
   function clearItems() {
-    if (!transactionForm.items.length || saving) return;
-    setClearedItems(transactionForm.items.map((item) => ({ ...item })));
-    setTransactionForm((form) => ({ ...form, items: [] }));
+    if (!items.length || saving) return;
+    setClearedItems(items.map((item) => ({ ...item })));
+    setItems([]);
     setFormError("");
   }
 
   function undoClearItems() {
     if (!clearedItems) return;
-    setTransactionForm((form) => ({ ...form, items: clearedItems }));
+    setItems(clearedItems);
     setClearedItems(null);
   }
 
   function getQuantityError(item) {
     const quantity = Number(item.quantity);
-    if (!/^\d+$/.test(String(item.quantity)) || !Number.isInteger(quantity) || quantity < 1) {
-      return "Quantity must be at least 1.";
-    }
-    const selectedEquipment = equipment.find((equipmentItem) => equipmentItem.id === item.equipmentId);
-    const availableStock = Number(selectedEquipment?.availableStock || 0);
-    if (quantity > availableStock) return `Only ${availableStock} units are available.`;
+    if (!/^\d+$/.test(String(item.quantity)) || quantity < 1) return "Quantity must be at least 1.";
+    const available = Number(findEquipment(item.equipmentId)?.availableStock || 0);
+    if (quantity > available) return `Only ${available} ${available === 1 ? "unit is" : "units are"} available.`;
     return "";
   }
 
-  async function createTransaction(event) {
+  function chooseBorrower(id) {
+    setFormError("");
+    setNewBorrower(null);
+    setBorrowerId(id);
+  }
+
+  // Start a new borrower from whatever was typed: digits go to phone, words to name.
+  function startNewBorrower(query = "") {
+    setFormError("");
+    setBorrowerId("");
+    const value = query.trim();
+    setNewBorrower({ ...emptyBorrower, ...(/^[+\d]/.test(value) ? { phone: value } : { name: value }) });
+  }
+
+  async function lend(event) {
     event.preventDefault();
     setFormError("");
-    setSaving(true);
-
     try {
-      if (!transactionForm.items.length) {
-        throw new Error("Select at least one equipment product.");
-      }
-      const quantityError = transactionForm.items.map(getQuantityError).find(Boolean);
+      if (!items.length) throw new Error("Add at least one item to lend.");
+      const quantityError = items.map(getQuantityError).find(Boolean);
       if (quantityError) throw new Error(quantityError);
-      const items = transactionForm.items.map((item) => ({ equipmentId: item.equipmentId, quantity: Number(item.quantity) }));
-      if (items.some((item) => !item.equipmentId)) {
-        throw new Error("Select at least one equipment product.");
-      }
-      const duplicateIds = items.map((item) => item.equipmentId);
-      if (new Set(duplicateIds).size !== duplicateIds.length) {
-        throw new Error("Choose each product only once.");
-      }
       for (const item of items) {
-        const selectedEquipment = availableEquipment.find((equipment) => equipment.id === item.equipmentId);
-        const availableStock = Number(selectedEquipment?.availableStock || 0);
-        if (!selectedEquipment || item.quantity > availableStock) {
-          throw new Error(`Only ${availableStock} available for ${selectedEquipment?.equipmentName || "the selected equipment"}.`);
+        if (!availableEquipment.some((available) => available.id === item.equipmentId)) {
+          throw new Error(`${findEquipment(item.equipmentId)?.equipmentName || "An item"} is no longer available.`);
         }
       }
+      if (!selectedBorrower && !newBorrower) throw new Error("Choose who is borrowing the equipment.");
 
-      let borrowerId = matchedBorrower?.id;
-
-      if (!borrowerId) {
-        const borrower = await api("/api/borrowers", {
-          method: "POST",
-          body: JSON.stringify(borrowerForm),
-        });
-        borrowerId = borrower.id;
+      setSaving(true);
+      let id = selectedBorrower?.id;
+      if (!id) {
+        const created = await api("/api/borrowers", { method: "POST", body: JSON.stringify(trimValues(newBorrower)) });
+        // If lending fails below, keep the new borrower selected instead of creating them twice.
+        id = created.id;
+        setCreatedBorrower(created);
+        setNewBorrower(null);
+        setBorrowerId(id);
       }
-
-      const createdTransaction = await api("/api/transactions", {
+      const transaction = await api("/api/transactions", {
         method: "POST",
-        body: JSON.stringify({ items, borrowerId, notes: transactionForm.notes }),
+        body: JSON.stringify({ items: items.map((item) => ({ equipmentId: item.equipmentId, quantity: Number(item.quantity) })), borrowerId: id, notes: notes.trim() }),
       });
-      setTransactionForm({ ...emptyTransaction, items: [], issuedBy: "" });
-      setBorrowerForm(emptyBorrower);
-      onSaved?.(createdTransaction);
+      onSaved?.(transaction);
       onClose();
     } catch (error) {
-      setFormError(error.message || "Unable to lend equipment.");
+      setFormError(error.message || "Couldn't lend the equipment. Try again.");
     } finally {
       setSaving(false);
     }
   }
 
-  const totalUnits = transactionForm.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const borrowerName = selectedBorrower?.name || newBorrower?.name?.trim();
+  const borrowerReady = Boolean(selectedBorrower || (newBorrower?.name?.trim() && newBorrower?.phone?.trim()));
+  const ready = items.length > 0 && borrowerReady;
 
   return (
-    <Modal title="Lend equipment" subtitle="Pick the items, then who is borrowing them." size="xl" onClose={onClose}>
-      <form className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6" onSubmit={createTransaction}>
+    <Modal title="Lend equipment" subtitle="Choose the items, then who is borrowing them." size="xl" onClose={onClose}>
+      <form className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-x-8" onSubmit={lend}>
         <section className="grid min-w-0 content-start gap-3" aria-labelledby="issue-step-items">
-          <StepHeading id="issue-step-items" step={1} title="Equipment" detail={transactionForm.items.length ? `${transactionForm.items.length} ${transactionForm.items.length === 1 ? "item" : "items"} · ${totalUnits} ${totalUnits === 1 ? "unit" : "units"}` : "Search and add items"} />
-          <EquipmentSearchPicker
-            equipment={equipment}
-            selectedIds={transactionForm.items.map((item) => item.equipmentId)}
-            disabled={saving}
-            onSelect={addItem}
-          />
-          {transactionForm.items.length ? (
+          <StepHeading id="issue-step-items" step={1} done={items.length > 0} title="Equipment" detail={items.length ? `${items.length} ${items.length === 1 ? "item" : "items"} · ${totalUnits} ${totalUnits === 1 ? "unit" : "units"}` : "Search and add items"} />
+          <EquipmentSearchPicker equipment={equipment} selectedIds={items.map((item) => item.equipmentId)} disabled={saving} onSelect={addItem} />
+          {items.length ? (
             <div className="grid gap-2">
-              <ul className={`m-0 grid list-none gap-2 p-0 ${transactionForm.items.length > 4 ? "max-h-[280px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
-                {transactionForm.items.map((item, index) => {
-                  const selectedEquipment = equipment.find((equipmentItem) => equipmentItem.id === item.equipmentId);
+              <ul className={`m-0 grid list-none gap-2 p-0 ${items.length > 4 ? "max-h-[320px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
+                {items.map((item, index) => {
+                  const product = findEquipment(item.equipmentId);
+                  const name = product?.equipmentName || product?.name || "Equipment";
                   const quantityError = getQuantityError(item);
                   return (
-                    <li className={`grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-xl border px-3 py-2.5 ${quantityError ? "border-rose-200 bg-rose-50/50" : "border-line bg-subtle"}`} key={item.equipmentId}>
+                    <li className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border p-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] ${quantityError ? "border-rose-200 bg-rose-50/60" : "border-line bg-surface"}`} key={item.equipmentId}>
+                      <EquipmentThumb image={product?.image} />
                       <div className="min-w-0">
-                        <strong className="block truncate text-sm font-semibold text-ink">{selectedEquipment?.equipmentName || selectedEquipment?.name || "Equipment"}</strong>
-                        <span className="block truncate text-xs text-muted">{selectedEquipment?.inventoryCode || selectedEquipment?.code || item.equipmentId} · {Number(selectedEquipment?.availableStock || 0)} available</span>
+                        <strong className="block truncate text-sm font-semibold text-ink">{name}</strong>
+                        <span className="block truncate text-xs text-muted">{product?.inventoryCode || product?.code} · {Number(product?.availableStock || 0)} available</span>
                       </div>
-                      <QuantityStepper
-                        value={item.quantity}
-                        max={Number(selectedEquipment?.availableStock || 1)}
-                        invalid={Boolean(quantityError)}
-                        describedBy={quantityError ? `quantity-error-${index}` : undefined}
-                        label={`Quantity for ${selectedEquipment?.equipmentName || "equipment"}`}
-                        disabled={saving}
-                        onChange={(value) => updateItem(index, "quantity", value)}
-                      />
-                      <button type="button" className="btn btn-ghost btn-icon btn-sm text-muted hover:bg-rose-50 hover:text-rose-700" aria-label={`Remove ${selectedEquipment?.equipmentName || "equipment"}`} disabled={saving} onClick={() => removeItem(index)}><Trash2 /></button>
-                      {quantityError && <span className="col-span-full text-xs font-medium text-rose-700" id={`quantity-error-${index}`}>{quantityError}</span>}
+                      <div className="order-last col-span-full flex items-center justify-between gap-3 pl-14 sm:order-none sm:col-span-1 sm:pl-0">
+                        <span className="text-xs font-medium text-muted sm:sr-only">Quantity</span>
+                        <QuantityStepper value={item.quantity} max={Number(product?.availableStock || 1)} invalid={Boolean(quantityError)} describedBy={quantityError ? `quantity-error-${index}` : undefined} label={`Quantity of ${name}`} disabled={saving} onChange={(value) => updateQuantity(index, value)} />
+                      </div>
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm text-muted hover:bg-rose-50 hover:text-rose-700" aria-label={`Remove ${name}`} disabled={saving} onClick={() => removeItem(index)}><Trash2 /></button>
+                      {quantityError && <span className="order-last col-span-full text-xs font-medium text-rose-700" id={`quantity-error-${index}`}>{quantityError}</span>}
                     </li>
                   );
                 })}
               </ul>
-              <button type="button" className="btn btn-ghost btn-sm justify-self-end" disabled={saving} onClick={clearItems}>Clear all</button>
+              <button type="button" className="btn btn-ghost btn-sm justify-self-end text-muted" disabled={saving} onClick={clearItems}>Clear all</button>
             </div>
           ) : (
-            <div className="grid place-items-center gap-1 rounded-xl border border-dashed border-line-strong bg-subtle px-4 py-6 text-center">
-              <Boxes className="size-5 text-faint" aria-hidden="true" />
-              <p className="m-0 text-sm text-muted">{availableEquipment.length ? "No equipment selected yet." : "No equipment is available to lend right now."}</p>
+            <div className="grid place-items-center gap-1 rounded-xl border border-dashed border-line-strong bg-subtle px-4 py-7 text-center">
+              <Boxes className="size-6 text-faint" aria-hidden="true" />
+              <p className="m-0 text-sm text-muted">{availableEquipment.length ? "Search above to add items." : "No equipment is available to lend right now."}</p>
             </div>
           )}
         </section>
 
-        <section className="grid min-w-0 content-start gap-3 border-t border-line pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" aria-labelledby="issue-step-borrower">
-          <StepHeading id="issue-step-borrower" step={2} title="Borrower" detail={matchedBorrower ? "Existing borrower" : isNewBorrower ? "New borrower" : "Search by name, ID or phone"} />
-          <label className="relative block">
-            <span className="sr-only">Borrower name, ID or phone</span>
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
-            <input ref={borrowerSearchRef} className="input pr-10 pl-10" value={borrowerSearch} onChange={(event) => updateBorrowerSearch(event.target.value)} placeholder="Name, borrower ID or phone" autoComplete="off" required />
-            {borrowerSearch && (
-              <button type="button" className="btn btn-ghost btn-icon btn-sm absolute top-1/2 right-1 size-9 min-h-9 -translate-y-1/2" onMouseDown={(event) => event.preventDefault()} onClick={() => { updateBorrowerSearch(""); borrowerSearchRef.current?.focus(); }} aria-label="Clear borrower search"><X /></button>
-            )}
-          </label>
-
-          {matchedBorrower && (
-            <div className="flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-brand-700"><UserRoundCheck className="size-[18px]" aria-hidden="true" /></span>
-              <div className="min-w-0">
-                <b className="block truncate text-sm font-semibold text-ink">{matchedBorrower.name}</b>
-                <span className="block truncate text-xs text-brand-800">{[matchedBorrower.borrowerId, matchedBorrower.phone].filter(Boolean).join(" · ")}</span>
-                {matchedBorrower.address && <p className="m-0 mt-1 line-clamp-2 text-xs text-muted">{matchedBorrower.address}</p>}
-              </div>
-            </div>
+        <section className="grid min-w-0 content-start gap-3 border-t border-line pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8" aria-labelledby="issue-step-borrower">
+          <StepHeading id="issue-step-borrower" step={2} done={borrowerReady} title="Borrower" detail={selectedBorrower ? "Existing borrower" : newBorrower ? "New borrower" : "Search by name, phone or ID"} />
+          {selectedBorrower ? (
+            <SelectedBorrower borrower={selectedBorrower} disabled={saving} onChange={() => setBorrowerId("")} />
+          ) : newBorrower ? (
+            <NewBorrowerForm value={newBorrower} disabled={saving} onChange={(key, value) => setNewBorrower((current) => ({ ...current, [key]: value }))} onCancel={() => setNewBorrower(null)} />
+          ) : (
+            <BorrowerSearchPicker borrowers={borrowers} disabled={saving} onSelect={chooseBorrower} onCreate={startNewBorrower} />
           )}
-
-          {isNewBorrower && (
-            <div className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-line p-3 sm:grid-cols-2 sm:p-4">
-              <p className="col-span-full m-0 flex items-center gap-2 text-sm font-medium text-ink"><UserRoundPlus className="size-4 text-brand-600" aria-hidden="true" />No match found — add a new borrower</p>
-              <Field label="Full name" value={borrowerForm.name} onChange={(value) => updateBorrower("name", value)} required autoComplete="off" />
-              <Field label="Phone" type="tel" value={borrowerForm.phone} onChange={(value) => updateBorrower("phone", value)} required autoComplete="off" />
-              <Field label="Code" value={borrowerForm.code} onChange={(value) => updateBorrower("code", value)} />
-              <Field label="Address line 1" value={borrowerForm.addressLine1} onChange={(value) => updateBorrower("addressLine1", value)} />
-              <Field label="Address line 2" value={borrowerForm.addressLine2} onChange={(value) => updateBorrower("addressLine2", value)} />
-              <Field label="City" value={borrowerForm.city} onChange={(value) => updateBorrower("city", value)} />
-              <Field label="State" value={borrowerForm.state} onChange={(value) => updateBorrower("state", value)} />
-              <Field label="Pincode" inputMode="numeric" value={borrowerForm.pincode} onChange={(value) => updateBorrower("pincode", value)} />
-              <TextArea label="Borrower notes" value={borrowerForm.notes} onChange={(value) => updateBorrower("notes", value)} />
-            </div>
-          )}
-
-          <ReadOnlyField label="Issued by">{user?.name || "Signed-in user"}</ReadOnlyField>
-          <TextArea label="Loan notes (optional)" placeholder="Anything the team should know about this loan…" value={transactionForm.notes} onChange={(value) => updateTransaction("notes", value)} />
+          <TextArea label="Loan notes (optional)" placeholder="Anything the team should know about this loan…" value={notes} onChange={setNotes} />
         </section>
+
+        <div className={`col-span-full flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm ${ready ? "bg-brand-50 text-brand-900" : "bg-subtle text-muted"}`} aria-live="polite">
+          <PackageOpen className={`size-5 shrink-0 ${ready ? "text-brand-700" : "text-faint"}`} aria-hidden="true" />
+          <p className="m-0 min-w-0">
+            {ready ? (
+              <><b className="font-semibold">{totalUnits} {totalUnits === 1 ? "unit" : "units"}</b> to <b className="font-semibold">{borrowerName}</b>, issued by {user?.name || "you"}.</>
+            ) : !items.length && !borrowerName ? "Add equipment and choose a borrower." : !items.length ? "Add the equipment to lend." : newBorrower ? "Add the new borrower’s name and phone." : "Choose who is borrowing it."}
+          </p>
+        </div>
 
         {formError && <FormAlert>{formError}</FormAlert>}
         <ModalFooter>
@@ -251,7 +196,7 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
       </form>
       {clearedItems && (
         <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[1300] flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-4 rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-overlay animate-pop-in" role="status">
-          <span>Selected equipment cleared.</span>
+          <span>Items cleared.</span>
           <button type="button" className="shrink-0 rounded-md px-2 py-1 font-semibold text-brand-200 hover:bg-white/10" onClick={undoClearItems}>Undo</button>
         </div>
       )}
@@ -259,10 +204,130 @@ export function IssueModal({ borrowers, equipment, onClose, onSaved }) {
   );
 }
 
-function StepHeading({ id, step, title, detail }) {
+function trimValues(values) {
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]));
+}
+
+function matchesBorrower(borrower, query) {
+  const digits = query.replace(/\D/g, "");
+  return borrower.name?.toLowerCase().includes(query)
+    || borrower.code?.toLowerCase().includes(query)
+    || (digits.length >= 3 && borrower.phone?.replace(/\D/g, "").includes(digits));
+}
+
+/** Search existing borrowers and pick one, or start adding a new one. */
+function BorrowerSearchPicker({ borrowers, disabled, onSelect, onCreate }) {
+  const inputRef = useRef(null);
+  const wrapperRef = useRef(null);
+  const listboxId = useId();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const normalized = query.trim().toLowerCase();
+  // Names that start with the search come first; without a search, the newest.
+  const results = normalized
+    ? borrowers.filter((borrower) => matchesBorrower(borrower, normalized))
+      .sort((a, b) => Number(!a.name?.toLowerCase().startsWith(normalized)) - Number(!b.name?.toLowerCase().startsWith(normalized)))
+      .slice(0, 8)
+    : borrowers.slice(0, 5);
+  const optionCount = results.length + 1; // last option: add a new borrower
+
+  useEffect(() => {
+    function closeFromOutside(event) {
+      if (!wrapperRef.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeFromOutside);
+    return () => document.removeEventListener("pointerdown", closeFromOutside);
+  }, []);
+
+  function choose(index) {
+    if (index < results.length) onSelect(results[index].id);
+    else onCreate(query);
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) setOpen(true);
+      else setActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : -1) + optionCount) % optionCount);
+    } else if (event.key === "Enter" && open) {
+      event.preventDefault();
+      choose(activeIndex);
+    } else if (event.key === "Escape") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div className="relative grid min-w-0" ref={wrapperRef}>
+      <label className="sr-only" htmlFor={`${listboxId}-search`}>Search borrowers</label>
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
+        <input ref={inputRef} id={`${listboxId}-search`} className="input pr-10 pl-10" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listboxId} aria-activedescendant={open ? `${listboxId}-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} placeholder="Name, phone or borrower ID" value={query}
+          onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveIndex(0); }}
+          onClick={() => setOpen(true)} onFocus={() => setOpen(true)} onKeyDown={handleKeyDown} />
+        {query && <button type="button" className="btn btn-ghost btn-icon btn-sm absolute top-1/2 right-1 size-9 min-h-9 -translate-y-1/2" aria-label="Clear borrower search" onMouseDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); setActiveIndex(0); inputRef.current?.focus(); }}><X /></button>}
+      </div>
+      {open && (
+        <div id={listboxId} className="absolute top-full right-0 left-0 z-30 mt-1.5 max-h-80 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-raised animate-pop-in" role="listbox" aria-label="Borrowers">
+          {!normalized && results.length > 0 && <p className="m-0 px-3 pt-1.5 pb-1 text-xs font-medium text-faint">Recently added</p>}
+          {results.map((borrower, index) => (
+            <button type="button" id={`${listboxId}-${index}`} key={borrower.id} role="option" aria-selected={activeIndex === index} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${activeIndex === index ? "bg-subtle" : "hover:bg-subtle"}`} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose(index)}>
+              <Avatar user={borrower} className="size-9 rounded-full text-xs" />
+              <span className="min-w-0 flex-1">
+                <strong className="block truncate text-sm font-semibold text-ink">{borrower.name}</strong>
+                <span className="block truncate text-xs text-muted">{[borrower.phone, borrower.code].filter(Boolean).join(" · ")}</span>
+              </span>
+            </button>
+          ))}
+          {normalized && !results.length && <p className="m-0 px-3 pt-3 pb-2 text-sm text-muted">No borrower matches “{query.trim()}”.</p>}
+          <button type="button" id={`${listboxId}-${results.length}`} role="option" aria-selected={activeIndex === results.length} className={`mt-1 flex min-h-12 w-full items-center gap-3 rounded-xl border-t border-line px-3 py-2 text-left text-brand-800 ${activeIndex === results.length ? "bg-brand-50" : "hover:bg-brand-50"}`} onMouseEnter={() => setActiveIndex(results.length)} onClick={() => choose(results.length)}>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-100"><UserRoundPlus className="size-4" aria-hidden="true" /></span>
+            <span className="min-w-0 truncate text-sm font-semibold">{normalized ? `Add “${query.trim()}” as a new borrower` : "Add a new borrower"}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SelectedBorrower({ borrower, disabled, onChange }) {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50/70 p-3">
+      <Avatar user={borrower} className="size-11 rounded-full text-sm" />
+      <div className="min-w-0 flex-1">
+        <b className="block truncate text-[0.9375rem] font-semibold text-ink">{borrower.name}</b>
+        <span className="block truncate text-xs text-brand-800">{[borrower.phone, borrower.code].filter(Boolean).join(" · ")}</span>
+        {borrower.address && <p className="m-0 mt-1 line-clamp-2 text-xs text-muted">{borrower.address}</p>}
+      </div>
+      <button type="button" className="btn btn-secondary btn-sm shrink-0" disabled={disabled} onClick={onChange}>Change</button>
+    </div>
+  );
+}
+
+function NewBorrowerForm({ value, disabled, onChange, onCancel }) {
+  return (
+    <div className="grid min-w-0 gap-4 rounded-xl border border-line p-3.5 sm:p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="m-0 flex items-center gap-2 text-sm font-semibold text-ink"><UserRoundPlus className="size-4 text-brand-600" aria-hidden="true" />New borrower</p>
+        <button type="button" className="btn btn-ghost btn-sm -my-1 -mr-1.5 text-muted" disabled={disabled} onClick={onCancel}><ArrowLeft /><span>Search instead</span></button>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Full name" value={value.name} onChange={(next) => onChange("name", next)} required minLength={2} maxLength={120} autoComplete="off" autoFocus={!value.name} />
+        <Field label="Phone" type="tel" value={value.phone} onChange={(next) => onChange("phone", next)} required minLength={5} maxLength={24} autoComplete="off" autoFocus={Boolean(value.name) && !value.phone} />
+        <Field label="Address" value={value.addressLine1} onChange={(next) => onChange("addressLine1", next)} placeholder="House name, street" maxLength={200} className="col-span-full" />
+        <Field label="Area or landmark" value={value.addressLine2} onChange={(next) => onChange("addressLine2", next)} maxLength={200} className="col-span-full" />
+        <Field label="City" value={value.city} onChange={(next) => onChange("city", next)} maxLength={100} />
+        <Field label="Pincode" inputMode="numeric" value={value.pincode} onChange={(next) => onChange("pincode", next)} maxLength={16} />
+      </div>
+    </div>
+  );
+}
+
+function StepHeading({ id, step, done, title, detail }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-900 text-xs font-bold text-white" aria-hidden="true">{step}</span>
+      <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white transition-colors ${done ? "bg-emerald-600" : "bg-brand-900"}`} aria-hidden="true">{done ? <Check className="size-4" /> : step}</span>
       <div className="min-w-0">
         <h3 id={id} className="m-0 text-[0.9375rem] font-semibold text-ink">{title}</h3>
         <p className="m-0 truncate text-xs text-muted">{detail}</p>

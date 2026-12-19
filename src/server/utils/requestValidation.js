@@ -4,7 +4,8 @@ const text = (max, min = 0) => z.string().trim().min(min).max(max);
 const optionalText = (max) => text(max).optional();
 const optionalEmail = z.union([z.literal(""), z.string().trim().email().max(254)]).optional();
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid record identifier");
-const code = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/).optional();
+// Empty means "not given": the routes then create a code.
+const code = z.union([z.literal(""), z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, "Use letters, numbers, dots, dashes or underscores, with no spaces")]).optional();
 const dateValue = z.union([
   z.literal(""),
   z.string().trim().max(40).refine((value) => !Number.isNaN(Date.parse(value)), "Invalid date"),

@@ -31,10 +31,10 @@ function LogoLockup() {
   return (
     <div className="mx-auto flex w-24 flex-col items-center">
       <div className="relative w-16">
-        <Image className="h-auto w-full" src="/splash/logo-hands.png" width={480} height={516} alt="" unoptimized preload />
-        <Image className="absolute inset-0 h-auto w-full" src="/splash/logo-heart.png" width={480} height={516} alt="" unoptimized preload />
+        <Image className="h-auto w-full" src="/splash/logo-hands.webp" width={480} height={516} alt="" unoptimized preload />
+        <Image className="absolute inset-0 h-auto w-full" src="/splash/logo-heart.webp" width={480} height={516} alt="" unoptimized preload />
       </div>
-      <Image className="mt-2 h-auto w-full" src="/splash/logo-name.png" width={480} height={118} alt="PNWC" unoptimized preload />
+      <Image className="mt-2 h-auto w-full" src="/splash/logo-name.webp" width={480} height={118} alt="PNWC" unoptimized preload />
     </div>
   );
 }

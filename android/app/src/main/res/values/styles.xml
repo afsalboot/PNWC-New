@@ -21,9 +21,10 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@android:color/white</item>
-        <!-- Blank: the animated logo splash in the web app (AnimatedSplash.jsx) follows. -->
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
-        <item name="windowSplashScreenIconBackgroundColor">@android:color/white</item>
+        <!-- The logo mark (hands and heart). It stays up until the site is ready
+             (MainActivity, SplashScreen.hide() in AnimatedSplash.jsx), then the web
+             splash carries on from the same mark and adds the name. -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
         <item name="windowSplashScreenAnimationDuration">0</item>
         <item name="android:background">@drawable/splash</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>

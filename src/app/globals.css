@@ -393,6 +393,26 @@
   .splash-tagline {
     animation: splash-tagline 500ms ease-out 1750ms both;
   }
+  /* App version: the mark is already on screen (native splash), so it starts
+     there and settles into place while the name and tagline reveal. */
+  .splash[data-mode="handoff"] .splash-glow {
+    animation-duration: 900ms;
+  }
+  .splash[data-mode="handoff"] .splash-mark {
+    animation: splash-settle 650ms cubic-bezier(0.3, 0, 0.2, 1) 150ms both;
+  }
+  .splash[data-mode="handoff"] .splash-hands {
+    animation: none;
+  }
+  .splash[data-mode="handoff"] .splash-heart {
+    animation: splash-beat 900ms ease-in-out 800ms;
+  }
+  .splash[data-mode="handoff"] .splash-name {
+    animation-delay: 550ms;
+  }
+  .splash[data-mode="handoff"] .splash-tagline {
+    animation-delay: 950ms;
+  }
 }
 
 @keyframes splash-glow {
@@ -413,6 +433,10 @@
   25% { transform: scale(1.12); }
   45% { transform: scale(0.97); }
   60% { transform: scale(1.07); }
+}
+@keyframes splash-settle {
+  from { transform: translate(var(--mark-x, 0), var(--mark-y, 0)) scale(var(--mark-scale, 1)); }
+  to { transform: none; }
 }
 @keyframes splash-reveal {
   from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(14px); }

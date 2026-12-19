@@ -14,12 +14,12 @@ const config: CapacitorConfig = {
   appName: 'PNWC',
   webDir: 'native-shell',
   plugins: {
-    // Short on purpose: the live site hides itself until its animated splash
-    // shows (splashGuard in layout.jsx), and the offline page can't close
-    // the splash itself, so a long duration would only delay it.
+    // The logo splash stays until the site calls SplashScreen.hide() as its
+    // animated splash takes over (AnimatedSplash.jsx). MainActivity hides it
+    // for the offline page, which can't, and after a timeout as a backstop.
     SplashScreen: {
-      launchShowDuration: 600,
-      launchAutoHide: true,
+      launchShowDuration: 10000,
+      launchAutoHide: false,
       backgroundColor: '#ffffff',
       showSpinner: false
     },

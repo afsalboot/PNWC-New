@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SplashInfoPlugin.class);
+        registerPlugin(FingerprintPlugin.class);
         super.onCreate(savedInstanceState);
 
         bridge.addWebViewListener(

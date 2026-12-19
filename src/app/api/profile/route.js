@@ -3,6 +3,7 @@ import connectMongoDB from "@/server/lib/mongodb";
 import { cleanAuthUser, clearAuthCookie, getAuthUser } from "@/server/lib/auth";
 import User from "@/server/models/User";
 import Session from "@/server/models/Session";
+import { deleteUserDeviceKeys } from "@/server/lib/deviceKeys";
 import { mutationRateLimit } from "@/server/lib/rateLimit";
 import { parseJson, profileUpdateSchema } from "@/server/utils/requestValidation";
 
@@ -74,5 +75,6 @@ export async function DELETE(request) {
 
   await User.deleteOne({ _id: user._id });
   await Session.deleteMany({ userId: user._id });
+  await deleteUserDeviceKeys(user._id);
   return clearAuthCookie(NextResponse.json({ ok: true }));
 }

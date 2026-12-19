@@ -110,14 +110,14 @@ export function AnimatedSplash() {
     if (state === "playing") {
       // The logo is on screen, so the native splash can go.
       SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {});
-      const { leaveAt, removeAt } = timings[mode];
-      const leave = setTimeout(() => setState("leaving"), leaveAt);
-      const remove = setTimeout(() => setState("off"), removeAt);
-      return () => {
-        clearTimeout(leave);
-        clearTimeout(remove);
-      };
+      const leave = setTimeout(() => setState("leaving"), timings[mode].leaveAt);
+      return () => clearTimeout(leave);
     }
+
+    // Its own timer: the "playing" one is cleared when the state changes.
+    const { leaveAt, removeAt } = timings[mode];
+    const remove = setTimeout(() => setState("off"), removeAt - leaveAt);
+    return () => clearTimeout(remove);
   }, [state, mode]);
 
   function markReady() {

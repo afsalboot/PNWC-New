@@ -54,7 +54,9 @@ export function AuthProvider({ children }) {
     };
   }, [isAuthPage, router]);
 
-  const login = useCallback(async function login(payload) {
+  // Pass { redirect: false } to stay on the page (the login page may offer
+  // fingerprint sign-in first) and call finishSignIn() afterwards.
+  const login = useCallback(async function login(payload, { redirect = true } = {}) {
     const response = await request("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -71,6 +73,13 @@ export function AuthProvider({ children }) {
       throw error;
     }
     setUser(data.user);
+    if (redirect) router.replace("/dashboard");
+    return data.user;
+  }, [router]);
+
+  /** Signed in another way (fingerprint): store the user and open the app. */
+  const finishSignIn = useCallback(function finishSignIn(signedInUser) {
+    if (signedInUser) setUser(signedInUser);
     router.replace("/dashboard");
   }, [router]);
 
@@ -88,7 +97,7 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, logout, refreshUser }), [user, loading, login, logout, refreshUser]);
+  const value = useMemo(() => ({ user, loading, login, finishSignIn, logout, refreshUser }), [user, loading, login, finishSignIn, logout, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -5,16 +5,28 @@ import { useEffect, useState } from "react";
 import { Clock3, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { AuthFrame } from "@/components/app/AuthFrame";
+import { FingerprintOffer, FingerprintSignIn } from "@/components/app/FingerprintLogin";
+import { getFingerprintStatus, shouldOfferFingerprint } from "@/components/app/fingerprint";
 import { AsyncForm, FieldShell, FormAlert, LoadingButton } from "@/components/app/ui";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, finishSignIn } = useAuth();
   const [form, setForm] = useState({ username: "", password: "" });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [retryUntil, setRetryUntil] = useState(0);
   const [retrySeconds, setRetrySeconds] = useState(0);
+  const [fingerprint, setFingerprint] = useState({ available: false, saved: false });
+  const [offerFor, setOfferFor] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getFingerprintStatus().then((status) => active && setFingerprint(status));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!retryUntil) return undefined;
@@ -53,7 +65,10 @@ export default function LoginPage() {
     if (Object.keys(nextErrors).length) return;
 
     try {
-      await login({ ...form, username: form.username.trim().toLowerCase() });
+      const user = await login({ ...form, username: form.username.trim().toLowerCase() }, { redirect: false });
+      const status = await getFingerprintStatus();
+      if (shouldOfferFingerprint(status, user)) setOfferFor(user);
+      else finishSignIn(user);
     } catch (error) {
       if (error.status === 429 && error.retryAfterSeconds) {
         setRetrySeconds(error.retryAfterSeconds);
@@ -109,10 +124,14 @@ export default function LoginPage() {
           </div>
         )}
 
-        <LoadingButton className="mt-1 min-h-12 w-full text-base" disabled={retrySeconds > 0}>
+        <LoadingButton className="mt-1 min-h-12 w-full text-base" disabled={retrySeconds > 0 || Boolean(offerFor)}>
           {retrySeconds > 0 ? `Try again in ${formatRetryTime(retrySeconds)}` : "Sign in"}
         </LoadingButton>
       </AsyncForm>
+
+      <FingerprintSignIn status={fingerprint} onSignedIn={finishSignIn} disabled={Boolean(offerFor)} />
+
+      {offerFor && <FingerprintOffer user={offerFor} onDone={() => finishSignIn(offerFor)} />}
     </AuthFrame>
   );
 }

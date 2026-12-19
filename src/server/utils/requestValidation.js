@@ -17,6 +17,12 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
+export const deviceLoginSchema = z.object({
+  token: z.string().regex(/^[a-f\d]{24}\.[A-Za-z0-9_-]{43}$/, "Invalid device key"),
+});
+
+export const deviceKeyDeleteSchema = z.object({ keyId: objectId });
+
 export const borrowerSchema = z.object({
   name: text(120, 2),
   code,

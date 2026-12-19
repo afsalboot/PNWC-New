@@ -7,6 +7,7 @@ import { api, formatRole, uploadImage } from "@/components/app/constants";
 import { getInitials } from "@/components/app/navigation";
 import { AppLayout, AsyncForm, ConfirmationDialog, Field, FormAlert, LoadingButton } from "@/components/app/ui";
 import { TeamManagement } from "@/components/app/TeamManagement";
+import { FingerprintSetting } from "@/components/app/FingerprintLogin";
 
 export default function ProfilePage() {
   const { user, loading: authLoading, logout, refreshUser } = useAuth();
@@ -191,6 +192,8 @@ function ProfileForm({ user, logout, refreshUser, setMessage }) {
           </dl>
         )}
       </section>
+
+      <FingerprintSetting user={user} />
 
       <section className="card flex w-full max-w-4xl flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex min-w-0 items-start gap-3">

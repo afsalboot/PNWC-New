@@ -2,11 +2,13 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { request } from "@/components/app/constants";
+import { request, signedOutEvent } from "@/components/app/constants";
+import { clearPnwcData } from "@/components/app/usePnwcData";
 
 export const AuthContext = createContext(null);
 
 const authPaths = ["/login", "/account-access", "/signup"];
+let cachedFor = null; // id of the account the shared data cache was loaded for
 
 export function AuthProvider({ children }) {
   const router = useRouter();
@@ -14,6 +16,15 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const isAuthPage = authPaths.includes(pathname);
+
+  // Cached lists belong to whoever loaded them: drop them when a different
+  // account signs in, so nobody sees the previous person's lists.
+  const userId = user?.id || null;
+  useEffect(() => {
+    if (!userId) return;
+    if (cachedFor && cachedFor !== userId) clearPnwcData();
+    cachedFor = userId;
+  }, [userId]);
 
   useEffect(() => {
     let mounted = true;
@@ -47,10 +58,18 @@ export function AuthProvider({ children }) {
       if (mounted) loadUser();
     }
 
+    // An API call came back "Login required": re-check (which also clears a
+    // dead cookie) and go to the login page.
+    function handleSignedOut() {
+      if (mounted && !isAuthPage) loadUser();
+    }
+
     loadUser();
+    window.addEventListener(signedOutEvent, handleSignedOut);
     return () => {
       mounted = false;
       window.removeEventListener("online", retryWhenOnline);
+      window.removeEventListener(signedOutEvent, handleSignedOut);
     };
   }, [isAuthPage, router]);
 
@@ -86,6 +105,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async function logout() {
     // Throws a readable error when offline; the session stays until it works.
     await request("/api/auth/logout", { method: "POST" });
+    clearPnwcData();
     setUser(null);
     router.replace("/login");
   }, [router]);

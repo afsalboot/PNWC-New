@@ -28,7 +28,7 @@ export default function TransactionsPage() {
     remarks: "",
     items: [],
   });
-  const { loading, message, setMessage, borrowers, equipment, transactions, loadData } = usePnwcData();
+  const { loading, message, setMessage, borrowers, equipment, transactions, loadData } = usePnwcData(["borrowers", "equipment", "transactions"]);
   const issuedByOptions = uniqueValues(transactions, "issuedBy");
   const visibleTransactions = filterRows(transactions, search, ["transactionId", "borrowerName", "borrowerPhone", "equipmentName", "inventoryCode", "status", "issuedBy", "receivedBy"])
     .filter((transaction) => matchesValue(transaction.status, filters.status))

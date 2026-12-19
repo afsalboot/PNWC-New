@@ -1,32 +1,69 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./constants";
 
-export function usePnwcData() {
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [stats, setStats] = useState({});
-  const [borrowers, setBorrowers] = useState([]);
-  const [equipment, setEquipment] = useState([]);
-  const [transactions, setTransactions] = useState([]);
-  const [users, setUsers] = useState([]);
+const endpoints = {
+  stats: "/api/dashboard",
+  borrowers: "/api/borrowers",
+  equipment: "/api/equipment",
+  transactions: "/api/transactions",
+  users: "/api/users",
+};
+const emptyValues = { stats: {}, borrowers: [], equipment: [], transactions: [], users: [] };
 
-  const loadData = useCallback(async function loadData() {
-    setLoading(true);
+// Shared by every page for the life of the app (each page mounts its own
+// hook). A page shows what's cached straight away and refreshes it in the
+// background, so moving between pages doesn't flash a loading state.
+const cache = new Map(); // resource -> data
+const inFlight = new Map(); // resource -> promise, so parallel loads share one request
+let generation = 0; // bumped by clearPnwcData so older requests don't refill the cache
+
+/** Forget every cached list (another account signed in, or signed out). */
+export function clearPnwcData() {
+  generation += 1;
+  cache.clear();
+  inFlight.clear();
+}
+
+function fetchResource(resource, fresh) {
+  // After a change (fresh), don't reuse a request that started before it.
+  if (fresh || !inFlight.has(resource)) {
+    const startedIn = generation;
+    const request = api(endpoints[resource]).then((data) => {
+      if (startedIn === generation) cache.set(resource, data);
+      return data;
+    });
+    inFlight.set(resource, request);
+    request.finally(() => {
+      if (inFlight.get(resource) === request) inFlight.delete(resource);
+    }).catch(() => {});
+  }
+  return inFlight.get(resource);
+}
+
+function readCache(resources) {
+  return Object.fromEntries(resources.map((resource) => [resource, cache.has(resource) ? cache.get(resource) : emptyValues[resource]]));
+}
+
+/**
+ * Loads the data a page needs, e.g. usePnwcData(["equipment", "transactions"]).
+ * Resources: stats, borrowers, equipment, transactions, users. Call
+ * loadData() after a change to fetch them again.
+ */
+export function usePnwcData(resources = ["stats", "borrowers", "equipment", "transactions"]) {
+  const key = resources.join(",");
+  const resourcesRef = useRef(resources);
+  const [data, setData] = useState(() => readCache(resources));
+  const [loading, setLoading] = useState(() => !resources.every((resource) => cache.has(resource)));
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async function load(fresh) {
+    const needed = resourcesRef.current;
+    if (!needed.every((resource) => cache.has(resource))) setLoading(true);
     try {
-      const [dashboard, borrowerRows, equipmentRows, transactionRows, userRows] = await Promise.all([
-        api("/api/dashboard"),
-        api("/api/borrowers"),
-        api("/api/equipment"),
-        api("/api/transactions"),
-        api("/api/users").catch(() => []),
-      ]);
-      setStats(dashboard);
-      setBorrowers(borrowerRows);
-      setEquipment(equipmentRows);
-      setTransactions(transactionRows);
-      setUsers(userRows);
+      const rows = await Promise.all(needed.map((resource) => fetchResource(resource, fresh)));
+      setData(Object.fromEntries(needed.map((resource, index) => [resource, rows[index]])));
       setMessage("");
     } catch (error) {
       setMessage(error.message);
@@ -35,27 +72,28 @@ export function usePnwcData() {
     }
   }, []);
 
+  const loadData = useCallback(() => load(true), [load]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      loadData();
-    }, 0);
+    resourcesRef.current = key.split(",");
+    const timer = window.setTimeout(() => load(false), 0);
     // Refresh after the connection comes back (data may be stale or missing).
     window.addEventListener("online", loadData);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("online", loadData);
     };
-  }, [loadData]);
+  }, [key, load, loadData]);
 
   return {
     loading,
     message,
     setMessage,
-    stats,
-    borrowers,
-    equipment,
-    transactions,
-    users,
+    stats: data.stats ?? emptyValues.stats,
+    borrowers: data.borrowers ?? emptyValues.borrowers,
+    equipment: data.equipment ?? emptyValues.equipment,
+    transactions: data.transactions ?? emptyValues.transactions,
+    users: data.users ?? emptyValues.users,
     loadData,
   };
 }

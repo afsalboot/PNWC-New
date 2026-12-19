@@ -21,4 +21,7 @@ const BorrowerSchema = new mongoose.Schema(
   { timestamps: true, collection: "borrowers" },
 );
 
+// Lists are sorted newest first.
+BorrowerSchema.index({ createdAt: -1 });
+
 export default mongoose.models.Borrower || mongoose.model("Borrower", BorrowerSchema, "borrowers");

@@ -25,6 +25,9 @@ const EquipmentSchema = new mongoose.Schema(
   { timestamps: true, collection: "equipment" },
 );
 
+// Lists are sorted newest first.
+EquipmentSchema.index({ createdAt: -1 });
+
 const requiredEquipmentPaths = ["equipmentName", "inventoryCode", "quantity", "availableQuantity"];
 const cachedEquipment = mongoose.models.Equipment;
 const hasCurrentSchema = requiredEquipmentPaths.every((path) => cachedEquipment?.schema.path(path));

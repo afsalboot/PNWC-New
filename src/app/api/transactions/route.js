@@ -84,13 +84,16 @@ export async function GET(request) {
   }
   const limited = await mutationRateLimit(request, authUser, "transactions:read", { limit: 180 });
   if (limited) return limited;
+  // Only the fields cleanTransaction() shows, not whole borrower/equipment records.
+  const borrowerFields = "name phone";
+  const equipmentFields = "name equipmentName productName code inventoryCode";
   const transactions = await Transaction.find()
-    .populate("borrower")
-    .populate("equipment")
-    .populate("borrowerId")
-    .populate("equipmentId")
-    .populate("items.equipment")
-    .populate("items.equipmentId")
+    .populate("borrower", borrowerFields)
+    .populate("equipment", equipmentFields)
+    .populate("borrowerId", borrowerFields)
+    .populate("equipmentId", equipmentFields)
+    .populate("items.equipment", equipmentFields)
+    .populate("items.equipmentId", equipmentFields)
     .sort({ createdAt: -1 })
     .lean();
   return NextResponse.json(transactions.map(cleanTransaction));

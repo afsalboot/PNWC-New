@@ -14,7 +14,7 @@ export default function BorrowersPage() {
   const [filters, setFilters] = useState({ city: "", state: "", from: "", to: "" });
   const [editingBorrower, setEditingBorrower] = useState(null);
   const [deletingBorrower, setDeletingBorrower] = useState(null);
-  const { loading, message, setMessage, borrowers, loadData } = usePnwcData();
+  const { loading, message, setMessage, borrowers, loadData } = usePnwcData(["borrowers"]);
   const cityOptions = uniqueValues(borrowers, "city");
   const stateOptions = uniqueValues(borrowers, "state");
   const visibleBorrowers = filterRows(borrowers, search, ["borrowerId", "code", "name", "phone", "address", "city", "state", "pincode"])

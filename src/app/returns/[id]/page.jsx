@@ -9,7 +9,7 @@ import { usePnwcData } from "@/components/app/usePnwcData";
 
 export default function ReturnDetailsPage() {
   const params = useParams();
-  const { loading, message, transactions } = usePnwcData();
+  const { loading, message, transactions } = usePnwcData(["transactions"]);
   const transaction = transactions.find((row) => (
     ["Returned", "Partial"].includes(row.status) && (row.id === params.id || row.transactionId === params.id || row.code === params.id)
   ));

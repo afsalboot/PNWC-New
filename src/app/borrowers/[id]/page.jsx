@@ -13,7 +13,7 @@ import { usePnwcData } from "@/components/app/usePnwcData";
 export default function BorrowerDetailsPage() {
   const params = useParams();
   const [editingBorrower, setEditingBorrower] = useState(null);
-  const { loading, message, setMessage, borrowers, transactions, loadData } = usePnwcData();
+  const { loading, message, setMessage, borrowers, transactions, loadData } = usePnwcData(["borrowers", "transactions"]);
   const borrower = borrowers.find((row) => row.id === params.id || row.borrowerId === params.id || row.code === params.id);
   const rentals = borrower ? transactions.filter((transaction) => transaction.borrowerId === borrower.id) : [];
   const totalProducts = rentals.reduce((sum, transaction) => sum + (transaction.items?.length ? transaction.items.reduce((itemSum, item) => itemSum + Number(item.quantity || 1), 0) : Number(transaction.quantity || 1)), 0);

@@ -74,15 +74,17 @@ export async function getAuthUser() {
       issuer: JWT_ISSUER,
     });
     if (!payload.sub || !payload.jti) return null;
-    const session = await Session.exists({
-      userId: payload.sub,
-      tokenHash: hashTokenId(payload.jti),
-      revokedAt: null,
-      expiresAt: { $gt: new Date() },
-    });
-    if (!session) return null;
-    const user = await User.findById(payload.sub).select("-password").lean();
-    if (!user || !isActiveUser(user)) {
+    // Both lookups at once: every API request waits on this.
+    const [session, user] = await Promise.all([
+      Session.exists({
+        userId: payload.sub,
+        tokenHash: hashTokenId(payload.jti),
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      }),
+      User.findById(payload.sub).select("-password").lean(),
+    ]);
+    if (!session || !user || !isActiveUser(user)) {
       return null;
     }
     return cleanAuthUser(user);

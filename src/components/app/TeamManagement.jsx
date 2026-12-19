@@ -7,6 +7,7 @@ import { api, formatDate, formatRole } from "./constants";
 import { Avatar } from "./navigation";
 import { AsyncForm, ConfirmationDialog, Dropdown, EmptyState, FieldShell, FormAlert, LoadingButton, Modal, ModalFooter, Pill, RecordActions, StatTile } from "./ui";
 import { SettingsCard } from "./SettingsSections";
+import { usePnwcData } from "./usePnwcData";
 
 const roleOptions = [
   { value: "super_admin", label: "Super Admin" },
@@ -27,7 +28,8 @@ const searchFrom = 6;
 /** Settings page (super admins): team accounts, their roles and activity. */
 export function TeamManagement({ currentUser }) {
   const [users, setUsers] = useState([]);
-  const [transactions, setTransactions] = useState([]);
+  // For "View activity": shared with the other pages' cache.
+  const { transactions } = usePnwcData(["transactions"]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState(null); // { text, tone }
   const [query, setQuery] = useState("");
@@ -41,12 +43,7 @@ export function TeamManagement({ currentUser }) {
   const loadUsers = useCallback(async function loadUsers() {
     setLoading(true);
     try {
-      const [userRows, transactionRows] = await Promise.all([
-        api("/api/users"),
-        api("/api/transactions"),
-      ]);
-      setUsers(userRows);
-      setTransactions(transactionRows);
+      setUsers(await api("/api/users"));
     } catch (error) {
       setNotice({ text: error.message, tone: "danger" });
     } finally {

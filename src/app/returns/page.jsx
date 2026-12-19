@@ -12,7 +12,7 @@ export default function ReturnsPage() {
   const [filters, setFilters] = useState({ receivedBy: "", condition: "", from: "", to: "" });
   const [editingReturn, setEditingReturn] = useState(null);
   const [deletingReturn, setDeletingReturn] = useState(null);
-  const { loading, message, setMessage, transactions, loadData } = usePnwcData();
+  const { loading, message, setMessage, transactions, loadData } = usePnwcData(["transactions"]);
   const returnedTransactions = transactions.filter((transaction) => transaction.status === "Returned");
   const receivedByOptions = uniqueValues(returnedTransactions, "receivedBy");
   const visibleTransactions = filterRows(returnedTransactions, search, ["transactionId", "borrowerName", "borrowerPhone", "equipmentName", "inventoryCode", "status", "issuedBy", "receivedBy", "returnCondition"])

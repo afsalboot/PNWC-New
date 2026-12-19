@@ -41,6 +41,9 @@ const TransactionSchema = new mongoose.Schema(
   { timestamps: true, collection: "transactions" },
 );
 
+// Lists are sorted newest first.
+TransactionSchema.index({ createdAt: -1 });
+
 const requiredReferencePaths = ["equipment", "borrower", "equipmentId", "borrowerId", "items", "returnEvents", "issuedByUserId", "receivedByUserId"];
 const cachedTransaction = mongoose.models.Transaction;
 const hasCurrentSchema = requiredReferencePaths.every((path) => cachedTransaction?.schema.path(path));

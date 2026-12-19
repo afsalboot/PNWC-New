@@ -73,13 +73,21 @@ export const unreachableMessage = "Can't reach the PNWC server. Try again in a m
  * Error with a readable message and `network: true`, instead of the browser's
  * "Failed to fetch" TypeError. HTTP errors still resolve as usual.
  */
-export async function request(input, init) {
+export const slowMessage = "The server is taking too long to respond. Please try again.";
+export const signedOutEvent = "pnwc:signed-out";
+
+/**
+ * Gives up after `timeout` ms (default 20 s; pass a `signal` to manage it
+ * yourself) so a stalled connection can't leave a page loading forever.
+ */
+export async function request(input, { timeout = 20_000, ...init } = {}) {
   try {
-    return await fetch(input, init);
+    return await fetch(input, { signal: AbortSignal.timeout(timeout), ...init });
   } catch (cause) {
     if (cause?.name === "AbortError") throw cause;
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-    const error = new Error(offline ? offlineMessage : unreachableMessage, { cause });
+    const message = offline ? offlineMessage : cause?.name === "TimeoutError" ? slowMessage : unreachableMessage;
+    const error = new Error(message, { cause });
     error.network = true;
     throw error;
   }
@@ -93,6 +101,9 @@ export async function api(path, options) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    // The session ended (expired, signed out elsewhere, role changed):
+    // AuthContext sends the person back to the login page.
+    if (response.status === 401) window.dispatchEvent(new Event(signedOutEvent));
     throw new Error(data.message || "Request failed");
   }
   return data;
@@ -105,6 +116,7 @@ export async function uploadImage(file, folder) {
   const response = await request("/api/upload", {
     method: "POST",
     body: formData,
+    timeout: 90_000, // photos on a slow connection
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

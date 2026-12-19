@@ -14,7 +14,7 @@ export default function EquipmentDetailsPage() {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { loading, message, setMessage, equipment, loadData } = usePnwcData();
+  const { loading, message, setMessage, equipment, loadData } = usePnwcData(["equipment"]);
   const selectedEquipment = equipment.find((row) => row.id === params.id || row.inventoryCode === params.id || row.code === params.id);
 
   async function deleteEquipment() {

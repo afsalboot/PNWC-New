@@ -14,7 +14,7 @@ export default function TransactionDetailsPage() {
   const router = useRouter();
   const [editingTransaction, setEditingTransaction] = useState(null);
   const [deletingTransaction, setDeletingTransaction] = useState(false);
-  const { loading, message, setMessage, equipment, transactions, loadData } = usePnwcData();
+  const { loading, message, setMessage, equipment, transactions, loadData } = usePnwcData(["equipment", "transactions"]);
   const transaction = transactions.find((row) => row.id === params.id || row.transactionId === params.id || row.code === params.id);
 
   function getEditItems(row) {

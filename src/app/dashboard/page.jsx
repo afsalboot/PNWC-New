@@ -32,7 +32,7 @@ const movementRanges = [
 
 export default function DashboardPage() {
   const [movementRange, setMovementRange] = useState("6m");
-  const { loading, message, stats, equipment, transactions } = usePnwcData();
+  const { loading, message, stats, equipment, transactions } = usePnwcData(["stats", "equipment", "transactions"]);
 
   const dashboard = useMemo(() => {
     const activeTransactions = transactions

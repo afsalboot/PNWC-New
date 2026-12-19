@@ -18,7 +18,7 @@ export default function EquipmentPage() {
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [editingEquipment, setEditingEquipment] = useState(null);
   const [deletingEquipment, setDeletingEquipment] = useState(null);
-  const { loading, message, setMessage, equipment, loadData } = usePnwcData();
+  const { loading, message, setMessage, equipment, loadData } = usePnwcData(["equipment"]);
   const visibleEquipment = filterRows(equipment, search, ["inventoryCode", "equipmentName", "category", "status", "condition"])
     .filter((item) => matchesValue(item.category, filters.category))
     .filter((item) => matchesValue(item.status, filters.status))

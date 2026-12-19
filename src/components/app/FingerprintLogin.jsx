@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Fingerprint } from "lucide-react";
 import { FormAlert, LoadingButton } from "./forms";
 import { useBodyScrollLock } from "./Popover";
-import { hapticSuccess } from "./native";
+import { hapticSuccess, isNativeApp } from "./native";
+import { SettingRow, Switch } from "./SettingsSections";
 import {
   declineFingerprint,
   disableFingerprint,
@@ -140,7 +141,10 @@ export function FingerprintOffer({ user, onDone }) {
   );
 }
 
-/** Profile page: turn fingerprint sign-in on or off for this phone. */
+/**
+ * Settings page: turn fingerprint sign-in on or off for this phone. Explains
+ * why it can't be used in a browser or on a phone without a fingerprint.
+ */
 export function FingerprintSetting({ user }) {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -154,14 +158,13 @@ export function FingerprintSetting({ user }) {
     };
   }, []);
 
-  if (!status?.available || !user) return null;
-  const on = isSavedFor(status, user);
+  const on = Boolean(status && isSavedFor(status, user));
 
-  async function toggle() {
+  async function toggle(turnOn) {
     setError("");
     setBusy(true);
     try {
-      if (on) await disableFingerprint();
+      if (!turnOn) await disableFingerprint();
       else if (await enableFingerprint(user)) hapticSuccess();
       setStatus(await getFingerprintStatus());
     } catch (toggleError) {
@@ -171,23 +174,22 @@ export function FingerprintSetting({ user }) {
     }
   }
 
+  let description = "Sign in on this phone with your fingerprint instead of your password.";
+  if (status && !status.available) {
+    description = isNativeApp()
+      ? "Add a fingerprint in your phone's settings to use it here."
+      : "Available in the PNWC Android app.";
+  } else if (on) {
+    description = "On for this phone. Signing out keeps it, so you can sign back in with your fingerprint.";
+  }
+
   return (
-    <section className="card grid w-full max-w-4xl gap-4 p-4 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Fingerprint className="size-5" /></span>
-          <div>
-            <h2 className="m-0 text-base font-semibold text-ink">Fingerprint sign-in</h2>
-            <p className="mt-0.5 mb-0 text-sm text-muted">
-              {on ? "On for this phone. Signing out keeps it, so you can sign back in with your fingerprint." : "Sign in on this phone with your fingerprint instead of your password."}
-            </p>
-          </div>
-        </div>
-        <LoadingButton type="button" variant="secondary" className="shrink-0" loading={busy} onClick={toggle}>
-          <Fingerprint /><span>{on ? "Turn off" : "Turn on"}</span>
-        </LoadingButton>
-      </div>
-      {error && <FormAlert>{error}</FormAlert>}
-    </section>
+    <SettingRow
+      icon={Fingerprint}
+      title="Fingerprint sign-in"
+      description={description}
+      error={error}
+      control={status?.available && <Switch checked={on} onChange={toggle} busy={busy} label="Fingerprint sign-in" />}
+    />
   );
 }

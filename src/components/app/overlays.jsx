@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { EllipsisVertical, Eye, Pencil, Trash2, TriangleAlert, X } from "lucide-react";
 import { FormAlert, LoadingButton } from "./forms";
@@ -188,10 +188,17 @@ export function ActionMenu({ items, label = "Actions", trigger, triggerClassName
           {items.map((item) => {
             const Icon = item.icon;
             const content = <>{Icon && <Icon aria-hidden="true" />}<span className="truncate">{item.label}</span></>;
-            return item.href ? (
-              <Link key={`${item.label}-${item.href}`} href={item.href} role="menuitem" className={itemClass(item)} onClick={() => setOpen(false)}>{content}</Link>
+            const entry = item.href ? (
+              <Link href={item.href} role="menuitem" className={itemClass(item)} onClick={() => setOpen(false)}>{content}</Link>
             ) : (
-              <button key={item.label} type="button" role="menuitem" className={itemClass(item)} onClick={() => selectAction(item)}>{content}</button>
+              <button type="button" role="menuitem" className={itemClass(item)} onClick={() => selectAction(item)}>{content}</button>
+            );
+            // `separated: true` draws a divider above the item (e.g. Sign out).
+            return (
+              <Fragment key={`${item.label}-${item.href || ""}`}>
+                {item.separated && <div className="mx-1 my-1 h-px bg-line" role="separator" />}
+                {entry}
+              </Fragment>
             );
           })}
         </div>

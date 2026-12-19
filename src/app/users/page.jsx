@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function UsersPage() {
-  redirect("/profile#team-access");
+  redirect("/settings#team-access");
 }

@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ClipboardList, PackageOpen, Plus, RotateCcw, UsersRound } from "lucide-react";
-import { api, formatDate } from "./constants";
+import { ClipboardList, PackageOpen, Plus, RotateCcw, Search, UsersRound } from "lucide-react";
+import { api, formatDate, formatRole } from "./constants";
 import { Avatar } from "./navigation";
 import { AsyncForm, ConfirmationDialog, Dropdown, EmptyState, FieldShell, FormAlert, LoadingButton, Modal, ModalFooter, Pill, RecordActions, StatTile } from "./ui";
+import { SettingsCard } from "./SettingsSections";
 
 const roleOptions = [
   { value: "super_admin", label: "Super Admin" },
@@ -14,12 +15,22 @@ const roleOptions = [
 ];
 const emptyVolunteer = { name: "", username: "", email: "", phone: "", password: "" };
 
+const roleOrder = { super_admin: 0, manager: 1, volunteer: 2 };
+const roleSummary = [
+  { role: "super_admin", label: "Super admins" },
+  { role: "manager", label: "Managers" },
+  { role: "volunteer", label: "Volunteers" },
+];
+// Show the search box once the list gets long.
+const searchFrom = 6;
+
+/** Settings page (super admins): team accounts, their roles and activity. */
 export function TeamManagement({ currentUser }) {
-  const [expanded, setExpanded] = useState(false);
   const [users, setUsers] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState(null); // { text, tone }
+  const [query, setQuery] = useState("");
   const [savingUserId, setSavingUserId] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [activityUser, setActivityUser] = useState(null);
@@ -37,7 +48,7 @@ export function TeamManagement({ currentUser }) {
       setUsers(userRows);
       setTransactions(transactionRows);
     } catch (error) {
-      setMessage(error.message);
+      setNotice({ text: error.message, tone: "danger" });
     } finally {
       setLoading(false);
     }
@@ -48,7 +59,16 @@ export function TeamManagement({ currentUser }) {
     return () => window.clearTimeout(timer);
   }, [loadUsers]);
 
-  const otherUsers = users.filter((row) => row.id !== currentUser?.id && row.username !== currentUser?.username);
+  const isSelf = (row) => row.id === currentUser?.id || row.username === currentUser?.username;
+  const sortedUsers = [...users].sort((a, b) => (
+    Number(isSelf(b)) - Number(isSelf(a))
+    || (roleOrder[a.role] ?? 3) - (roleOrder[b.role] ?? 3)
+    || String(a.name || a.username).localeCompare(String(b.name || b.username))
+  ));
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleUsers = normalizedQuery
+    ? sortedUsers.filter((row) => [row.name, row.username, row.email, row.phone].some((value) => String(value || "").toLowerCase().includes(normalizedQuery)))
+    : sortedUsers;
 
   function updateVolunteer(key, value) {
     setVolunteerForm((current) => ({ ...current, [key]: value }));
@@ -88,7 +108,7 @@ export function TeamManagement({ currentUser }) {
       setVolunteerForm(emptyVolunteer);
       setVolunteerErrors({});
       setCreateOpen(false);
-      setMessage("Volunteer account created.");
+      setNotice({ text: "Volunteer account created.", tone: "success" });
       await loadUsers();
     } catch (error) {
       if (/username.*(registered|taken|exists)/i.test(error.message || "")) {
@@ -103,10 +123,10 @@ export function TeamManagement({ currentUser }) {
     setSavingUserId(targetUser.id);
     try {
       await api("/api/users", { method: "PATCH", body: JSON.stringify({ id: targetUser.id, role }) });
-      setMessage(`${targetUser.name || targetUser.username}'s access updated.`);
+      setNotice({ text: `${targetUser.name || targetUser.username}'s access updated.`, tone: "success" });
       await loadUsers();
     } catch (error) {
-      setMessage(error.message);
+      setNotice({ text: error.message, tone: "danger" });
     } finally {
       setSavingUserId("");
     }
@@ -115,7 +135,7 @@ export function TeamManagement({ currentUser }) {
   async function deleteTeamUser() {
     if (!deletingUser) return;
     await api("/api/users", { method: "DELETE", body: JSON.stringify({ id: deletingUser.id }) });
-    setMessage(`${deletingUser.name || deletingUser.username}'s account was deleted. Transaction history was preserved.`);
+    setNotice({ text: `${deletingUser.name || deletingUser.username}'s account was deleted. Transaction history was preserved.`, tone: "success" });
     setDeletingUser(null);
     await loadUsers();
   }
@@ -123,56 +143,85 @@ export function TeamManagement({ currentUser }) {
   const selectedActivity = activityUser ? getStaffTransactions(transactions, activityUser) : [];
 
   return (
-    <section id="team-access" className="card grid w-full max-w-4xl gap-4 p-4 sm:p-6">
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-controls="team-access-content">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><UsersRound className="size-[18px]" aria-hidden="true" /></span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-2">
-              <h2 className="m-0 text-base font-semibold text-ink sm:text-[1.0625rem]">Team access</h2>
-              {!loading && <span className="badge bg-subtle text-muted before:hidden">{otherUsers.length}</span>}
-            </span>
-            <span className="block truncate text-sm text-muted">Create volunteer accounts and manage roles.</span>
-          </span>
-          <ChevronDown className={`ml-auto size-5 shrink-0 text-muted transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
-        </button>
-      </div>
-
-      {expanded && (
-        <div id="team-access-content" className="grid gap-4 border-t border-line pt-4">
-          <div className="flex justify-end">
-            <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={openCreateVolunteer}><Plus /><span>Add volunteer</span></button>
+    <SettingsCard
+      id="team-access"
+      icon={UsersRound}
+      title="Team access"
+      subtitle="Who can sign in to PNWC and what they can do."
+      action={<button type="button" className="btn btn-primary btn-sm" onClick={openCreateVolunteer}><Plus /><span>Add<span className="hidden sm:inline"> volunteer</span></span></button>}
+    >
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {roleSummary.map(({ role, label }) => (
+          <div className="rounded-2xl bg-subtle px-3 py-2.5 sm:px-4 sm:py-3" key={role}>
+            <span className="block truncate text-xs font-medium text-muted">{label}</span>
+            {loading
+              ? <span className="skeleton mt-1.5 block h-6 w-8 rounded-md" />
+              : <b className="block font-display text-xl font-bold text-ink tabular-nums">{users.filter((row) => (row.role || "volunteer") === role).length}</b>}
           </div>
+        ))}
+      </div>
+      <p className="m-0 text-xs leading-5 text-muted">
+        Volunteers lend and receive equipment. Managers also manage borrowers and stock. Super admins also manage the team.
+      </p>
 
-          {message && <FormAlert tone="success">{message}</FormAlert>}
+      {notice && <FormAlert tone={notice.tone}>{notice.text}</FormAlert>}
 
-          {loading ? (
-            <div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 4 }).map((_, index) => <div className="skeleton h-32 rounded-2xl" key={index} />)}</div>
-          ) : otherUsers.length ? (
-            <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
-              {otherUsers.map((teamUser) => (
-                <li className="grid gap-3 rounded-2xl border border-line p-3.5" key={teamUser.id || teamUser.username}>
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar user={teamUser} className="size-11 rounded-xl text-sm" />
-                    <div className="min-w-0 flex-1">
-                      <b className="block truncate text-sm font-semibold text-ink">{teamUser.name || teamUser.username}</b>
-                      <span className="block truncate text-xs text-muted">@{teamUser.username}{teamUser.email || teamUser.phone ? ` · ${teamUser.email || teamUser.phone}` : ""}</span>
-                    </div>
+      {users.length >= searchFrom && (
+        <label className="relative block">
+          <span className="sr-only">Search the team</span>
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-faint" aria-hidden="true" />
+          <input className="input pl-10" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, username or contact" />
+        </label>
+      )}
+
+      {loading ? (
+        <div className="grid gap-2">{Array.from({ length: 3 }).map((_, index) => <div className="skeleton h-18 rounded-2xl" key={index} />)}</div>
+      ) : visibleUsers.length ? (
+        <ul className="m-0 grid list-none divide-y divide-line overflow-hidden rounded-2xl border border-line p-0">
+          {visibleUsers.map((teamUser) => {
+            const self = isSelf(teamUser);
+            const name = teamUser.name || teamUser.username;
+            return (
+              <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 p-3.5 md:grid-cols-[minmax(0,1fr)_11rem_2.5rem]" key={teamUser.id || teamUser.username}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar user={teamUser} className="size-11 rounded-xl text-sm" />
+                  <div className="min-w-0">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <b className="truncate text-sm font-semibold text-ink">{name}</b>
+                      {self && <span className="badge shrink-0 bg-brand-50 text-brand-700 before:hidden">You<span className="md:hidden"> · {formatRole(teamUser.role)}</span></span>}
+                    </span>
+                    <span className="block truncate text-xs text-muted">@{teamUser.username}{teamUser.email || teamUser.phone ? ` · ${teamUser.email || teamUser.phone}` : ""}</span>
+                  </div>
+                </div>
+
+                <div className={`order-last col-span-2 md:order-none md:col-span-1 ${self ? "max-md:hidden" : ""}`}>
+                  {self ? (
+                    <span className="flex min-h-11 items-center text-sm font-medium text-muted">{formatRole(teamUser.role)}</span>
+                  ) : (
+                    <>
+                      <Dropdown value={teamUser.role || "volunteer"} options={roleOptions} onChange={(role) => updateRole(teamUser, role)} disabled={savingUserId === teamUser.id} ariaLabel={`Role for ${name}`} />
+                      {savingUserId === teamUser.id && <span className="mt-1 block text-xs text-brand-700" role="status">Saving…</span>}
+                    </>
+                  )}
+                </div>
+
+                <div className="justify-self-end">
+                  {!self && (
                     <RecordActions
                       actions={[{ label: "View activity", icon: ClipboardList, onSelect: () => setActivityUser(teamUser) }]}
                       onDelete={["manager", "volunteer"].includes(teamUser.role) ? () => setDeletingUser(teamUser) : undefined}
-                      label={`Actions for ${teamUser.name || teamUser.username}`}
+                      label={`Actions for ${name}`}
                     />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <span className="label flex items-center justify-between">Role {savingUserId === teamUser.id && <span className="text-xs font-normal text-brand-700">Saving…</span>}</span>
-                    <Dropdown value={teamUser.role || "volunteer"} options={roleOptions} onChange={(role) => updateRole(teamUser, role)} disabled={savingUserId === teamUser.id} ariaLabel={`Role for ${teamUser.name || teamUser.username}`} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : <EmptyState icon={UsersRound} title="No other team accounts" message="Add a volunteer to give them access." compact />}
-        </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : normalizedQuery ? (
+        <EmptyState icon={Search} title="No one matches" message="Try a different name, username or contact." compact />
+      ) : (
+        <EmptyState icon={UsersRound} title="No team accounts yet" message="Add a volunteer to give them access." compact />
       )}
 
       {createOpen && (
@@ -232,7 +281,7 @@ export function TeamManagement({ currentUser }) {
           onConfirm={deleteTeamUser}
         />
       )}
-    </section>
+    </SettingsCard>
   );
 }
 

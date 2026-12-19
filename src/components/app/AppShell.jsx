@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Info, LogOut, Search, UserRound, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, LogOut, Search, Settings, UserRound, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { formatRole } from "./constants";
 import { PageSkeleton } from "./display";
@@ -28,8 +28,8 @@ const viewDescriptions = {
   Equipment: "Stock, condition and availability of every item.",
   Returns: "Completed returns and who received them.",
   Users: "Volunteer accounts and team access.",
-  Profile: "Your account details and session.",
-  Settings: "How the PNWC workspace operates.",
+  Profile: "Your details and how your team sees you.",
+  Settings: "Sign-in, team access and your account.",
 };
 
 /**
@@ -186,7 +186,8 @@ function TopBar({ activeView, heading, user, logout, onError, hidden }) {
           )}
           items={[
             { label: "Your profile", icon: UserRound, href: "/profile" },
-            { label: loggingOut ? "Signing out…" : "Sign out", icon: LogOut, onSelect: handleLogout, danger: true },
+            { label: "Settings", icon: Settings, href: "/settings" },
+            { label: loggingOut ? "Signing out…" : "Sign out", icon: LogOut, onSelect: handleLogout, danger: true, separated: true },
           ]}
         />
       </div>

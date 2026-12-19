@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, Pencil, Save, ShieldAlert, Trash2, User, X } from "lucide-react";
+import { Camera, ImagePlus, LogOut, Pencil, Save, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { api, formatRole, uploadImage } from "@/components/app/constants";
-import { AppLayout, AsyncForm, ConfirmationDialog, Field, FormAlert, LoadingButton, Title } from "@/components/app/ui";
+import { getInitials } from "@/components/app/navigation";
+import { AppLayout, AsyncForm, ConfirmationDialog, Field, FormAlert, LoadingButton } from "@/components/app/ui";
 import { TeamManagement } from "@/components/app/TeamManagement";
 
 export default function ProfilePage() {
   const { user, loading: authLoading, logout, refreshUser } = useAuth();
-  const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
 
   return (
-    <AppLayout activeView="Profile" search={search} onSearch={setSearch} loading={authLoading} message={message}>
+    <AppLayout activeView="Profile" title="Your profile" loading={authLoading} message={message}>
       <ProfileForm key={user?.id || "profile"} user={user} logout={logout} refreshUser={refreshUser} setMessage={setMessage} />
       {user?.role === "super_admin" && <TeamManagement currentUser={user} />}
     </AppLayout>
@@ -26,6 +26,7 @@ function ProfileForm({ user, logout, refreshUser, setMessage }) {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   const photoMenuRef = useRef(null);
   const photoInputRef = useRef(null);
   const [form, setForm] = useState({
@@ -106,79 +107,103 @@ function ProfileForm({ user, logout, refreshUser, setMessage }) {
     setPhotoError("");
   }
 
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
   async function deleteOwnAccount() {
     await api("/api/profile", { method: "DELETE" });
     setDeletingAccount(false);
     await logout();
   }
 
-  const profilePhoto = form.profileImage
-    ? <img src={form.profileImage} alt="" className="h-full w-full object-cover" />
-    : <User className="h-7 w-7" />;
-
   return (
     <>
-      <section className="glass panel profilePanel !grid !w-full !max-w-4xl !gap-5 !rounded-[20px] !p-3.5 sm:!p-5">
-        <div className="flex items-center justify-between gap-3">
-          <Title eyebrow="Profile" title="My Account" />
+      <section className="card w-full max-w-4xl p-4 sm:p-6">
+        <div className="flex min-w-0 items-start gap-4">
+          <div className="relative shrink-0" ref={photoMenuRef}>
+            <button
+              type="button"
+              className="group relative grid size-20 place-items-center overflow-hidden rounded-2xl bg-brand-100 p-0 text-brand-900 sm:size-24"
+              onClick={() => { setEditing(true); setPhotoMenuOpen((open) => !open); }}
+              aria-label="Change profile photo"
+              aria-expanded={photoMenuOpen}
+              aria-haspopup="menu"
+              disabled={uploading}
+            >
+              {form.profileImage ? <img src={form.profileImage} alt="" className="size-full object-cover" /> : <span className="text-2xl font-bold">{getInitials(user?.name || user?.username)}</span>}
+              <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                {uploading ? <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Camera className="size-5" />}
+              </span>
+            </button>
+            <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-brand-900 text-white ring-2 ring-surface" aria-hidden="true"><Camera className="size-3.5" /></span>
+            <input ref={photoInputRef} className="sr-only" type="file" accept="image/*" tabIndex={-1} onChange={(event) => uploadProfileImage(event.target.files?.[0])} />
+            {photoMenuOpen && (
+              <div className="absolute top-[calc(100%+8px)] left-0 z-30 grid w-52 gap-0.5 rounded-2xl border border-line bg-surface p-1.5 shadow-raised animate-pop-in" role="menu" aria-label="Profile photo">
+                <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-subtle" role="menuitem" onClick={() => { setPhotoMenuOpen(false); photoInputRef.current?.click(); }} disabled={uploading}><ImagePlus className="size-[18px] text-muted" /><span>Upload new photo</span></button>
+                {form.profileImage && <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-rose-700 hover:bg-rose-50" role="menuitem" onClick={removeProfileImage}><Trash2 className="size-[18px]" /><span>Remove photo</span></button>}
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 pt-1">
+            <h2 className="m-0 truncate font-display text-xl font-bold tracking-tight text-ink sm:text-2xl">{user?.name || "PNWC user"}</h2>
+            <p className="mt-0.5 mb-0 truncate text-sm text-muted">@{editing ? form.username : user?.username}</p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <span className="badge bg-brand-50 text-brand-700 ring-1 ring-brand-200 ring-inset">{formatRole(user?.role)}</span>
+              <span className="badge bg-subtle text-muted ring-1 ring-line ring-inset before:hidden"><ShieldCheck className="size-3.5" />Active account</span>
+            </div>
+          </div>
           {!editing && (
-            <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[#cbd6ce] bg-white text-[#176453] transition hover:border-[#8fb5a5] hover:bg-[#edf6f1]" onClick={() => { setPhotoMenuOpen(false); setEditing(true); }} aria-label="Edit account details" title="Edit account details">
-              <Pencil className="h-[18px] w-[18px]" />
+            <button type="button" className="btn btn-secondary btn-sm shrink-0" onClick={() => { setPhotoMenuOpen(false); setEditing(true); }}>
+              <Pencil /><span className="hidden sm:inline">Edit profile</span>
             </button>
           )}
         </div>
 
-        <div className={`profileSummary !relative !m-0 !block !min-w-0 !overflow-visible rounded-[18px] border border-[#dce4de] bg-[#fafbf9] p-3.5 sm:p-4 ${photoMenuOpen ? "!z-40" : "!z-1"}`}>
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="relative shrink-0" ref={photoMenuRef}>
-              {editing ? (
-                <button type="button" className="group relative grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-[22px] border-0 bg-[#087f78] p-0 text-2xl text-white" onClick={() => setPhotoMenuOpen((open) => !open)} aria-label="Edit profile photo" aria-expanded={photoMenuOpen} aria-haspopup="menu" title="Edit profile photo">
-                  {profilePhoto}
-                  <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Camera className="h-5 w-5" /></span>
-                </button>
-              ) : (
-                <div className="grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-[22px] bg-[#087f78] text-2xl text-white">
-                  {profilePhoto}
-                </div>
-              )}
-              <input ref={photoInputRef} className="sr-only" type="file" accept="image/*" onChange={(event) => uploadProfileImage(event.target.files?.[0])} />
-              {editing && photoMenuOpen && (
-                <div className="absolute top-[calc(100%+8px)] left-0 z-30 grid w-[210px] gap-1 rounded-[14px] border border-[#dce4de] bg-white p-1.5 shadow-[0_18px_44px_rgba(18,45,38,0.2)]" role="menu" aria-label="Profile photo actions">
-                  <button type="button" className="flex min-h-11 w-full items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-3 text-left text-sm font-bold text-[#273833] hover:bg-[#edf6f1]" role="menuitem" onClick={() => { setPhotoMenuOpen(false); photoInputRef.current?.click(); }} disabled={uploading}><ImagePlus className="h-[18px] w-[18px] shrink-0 text-[#217a67]" /><span>Library</span></button>
-                  {form.profileImage && <button type="button" className="flex min-h-11 w-full items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-3 text-left text-sm font-bold text-[#b5423c] hover:bg-[#fff0ed]" role="menuitem" onClick={removeProfileImage}><Trash2 className="h-[18px] w-[18px] shrink-0" /><span>Remove photo</span></button>}
-                </div>
-              )}
-            </div>
-            <div className="min-w-0">
-              <strong className="block truncate text-lg text-[#1a2825]">{user?.name || "PNWC User"}</strong>
-              <p className="mt-1 mb-0 truncate text-sm text-[#66746f]">{formatRole(user?.role)} · @{editing ? form.username : user?.username}</p>
-              <span className="mt-2 inline-flex rounded-full bg-[#e1f1e8] px-2.5 py-1 text-[0.67rem] font-extrabold text-[#176453]">Active account</span>
-            </div>
-          </div>
-        </div>
+        {photoError && <FormAlert className="mt-4">{photoError}</FormAlert>}
 
-        {photoError && <FormAlert>{photoError}</FormAlert>}
-
-        {editing && (
-          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2" onSubmit={saveProfile}>
-            <Field label="Name" value={form.name} onChange={(value) => updateProfile("name", value)} required />
-            <Field label="Username" value={form.username} onChange={(value) => updateProfile("username", value.toLowerCase())} required />
-            <Field label="Email" type="email" value={form.email} onChange={(value) => updateProfile("email", value)} />
-            <Field label="Phone" value={form.phone} onChange={(value) => updateProfile("phone", value)} />
-            <div className="field sm:col-span-2"><span>Role</span><div className="readonlyField">{formatRole(user?.role)}</div></div>
-            <button type="button" className="secondaryButton iconTextButton" onClick={cancelEditing} disabled={uploading}><X /><span>Cancel</span></button>
-            <LoadingButton className="primaryButton iconTextButton" disabled={uploading}><Save /><span>{uploading ? "Uploading Photo" : "Save Changes"}</span></LoadingButton>
+        {editing ? (
+          <AsyncForm className="mt-6 grid grid-cols-1 gap-4 border-t border-line pt-5 sm:grid-cols-2" onSubmit={saveProfile}>
+            <Field label="Full name" value={form.name} onChange={(value) => updateProfile("name", value)} required autoComplete="name" />
+            <Field label="Username" value={form.username} onChange={(value) => updateProfile("username", value.toLowerCase())} required autoComplete="username" autoCapitalize="none" />
+            <Field label="Email" type="email" value={form.email} onChange={(value) => updateProfile("email", value)} autoComplete="email" />
+            <Field label="Phone" type="tel" value={form.phone} onChange={(value) => updateProfile("phone", value)} autoComplete="tel" />
+            <div className="col-span-full flex gap-2 *:flex-1 sm:justify-end sm:*:flex-none">
+              <button type="button" className="btn btn-secondary" onClick={cancelEditing} disabled={uploading}><X /><span>Cancel</span></button>
+              <LoadingButton disabled={uploading}><Save /><span>{uploading ? "Uploading photo…" : "Save changes"}</span></LoadingButton>
+            </div>
           </AsyncForm>
+        ) : (
+          <dl className="mt-6 grid grid-cols-1 gap-x-6 border-t border-line sm:grid-cols-2">
+            {[["Full name", user?.name], ["Username", user?.username && `@${user.username}`], ["Email", user?.email], ["Phone", user?.phone]].map(([label, value]) => (
+              <div className="grid gap-1 border-b border-line py-3 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0" key={label}>
+                <dt className="text-xs font-medium text-muted">{label}</dt>
+                <dd className="m-0 truncate text-sm font-semibold text-ink">{value || <span className="font-normal text-faint">Not added</span>}</dd>
+              </div>
+            ))}
+          </dl>
         )}
-
       </section>
 
-      <section className="grid w-full max-w-4xl gap-3 rounded-[20px] border border-[#edc9c4] bg-[#fff8f6] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
+      <section className="card flex w-full max-w-4xl flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[#ffe8e3] text-[#b5423c]"><ShieldAlert className="h-5 w-5" /></span>
-          <div><span className="text-[0.68rem] font-extrabold tracking-[0.08em] text-[#b5423c] uppercase">Danger area</span><h2 className="mt-1 mb-0 text-base font-bold text-[#442a27]">Delete this account</h2><p className="mt-1 mb-0 text-sm leading-5 text-[#795d58]">Your login will be removed permanently. Existing transaction history will be preserved.</p></div>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-subtle text-muted"><LogOut className="size-[18px]" /></span>
+          <div><h2 className="m-0 text-base font-semibold text-ink">Sign out</h2><p className="mt-0.5 mb-0 text-sm text-muted">End your session on this device.</p></div>
         </div>
-        <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#d99389] bg-white px-4 text-sm font-extrabold text-[#a33d34] hover:bg-[#fff0ed] sm:w-auto" onClick={() => setDeletingAccount(true)}><Trash2 className="h-4 w-4" /><span>Delete account</span></button>
+        <LoadingButton type="button" variant="secondary" loading={loggingOut} onClick={handleLogout}><LogOut /><span>Sign out</span></LoadingButton>
+      </section>
+
+      <section className="flex w-full max-w-4xl flex-col gap-4 rounded-card border border-rose-200 bg-rose-50/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700"><ShieldAlert className="size-5" /></span>
+          <div><h2 className="m-0 text-base font-semibold text-rose-950">Delete account</h2><p className="mt-0.5 mb-0 text-sm text-rose-900/75">Your login is removed permanently. Transaction history is kept.</p></div>
+        </div>
+        <button type="button" className="btn btn-danger-outline shrink-0" onClick={() => setDeletingAccount(true)}><Trash2 /><span>Delete account</span></button>
       </section>
 
       {deletingAccount && (
@@ -186,7 +211,7 @@ function ProfileForm({ user, logout, refreshUser, setMessage }) {
           title="Delete your account?"
           message="This permanently removes your PNWC login. Transaction records connected to your name will remain in history."
           details={`@${user?.username}`}
-          confirmLabel="Delete My Account"
+          confirmLabel="Delete my account"
           onCancel={() => setDeletingAccount(false)}
           onConfirm={deleteOwnAccount}
         />

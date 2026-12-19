@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Download, TriangleAlert, Upload } from "lucide-react";
+import { ArrowRight, Download, FileCheck2, Upload } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import {
@@ -12,7 +12,7 @@ import {
   equipmentImportStorageKey,
   parseSpreadsheetFile,
 } from "./bulkEquipmentImport";
-import { LoadingButton, Modal } from "./ui";
+import { FormAlert, LoadingButton, Modal, ModalFooter } from "./ui";
 
 export function BulkEquipmentModal({ onClose }) {
   const router = useRouter();
@@ -73,41 +73,51 @@ export function BulkEquipmentModal({ onClose }) {
   }
 
   return (
-    <Modal title="Bulk Add Equipment" eyebrow="Equipment module" onClose={onClose}>
-      <div className="bulkImportPanel !grid !min-w-0 !gap-3 sm:!gap-4">
-        <div className={`bulkUploadDrop !min-h-40 !rounded-2xl !p-4 sm:!min-h-[190px] sm:!p-6 ${status === "reading" ? "isWorking" : ""}`}>
-          <Upload />
-          <strong>{fileName || "Upload CSV or Excel file"}</strong>
-          <p>After upload, continue to field mapping so each file column matches the equipment fields.</p>
-          <input type="file" accept=".csv,.xlsx" onChange={(event) => parseFile(event.target.files?.[0])} />
-        </div>
+    <Modal title="Bulk add equipment" subtitle="Import many items at once from a spreadsheet." size="md" onClose={onClose}>
+      <div className="grid min-w-0 gap-4">
+        <ol className="m-0 grid list-none gap-2 p-0 text-sm text-muted sm:grid-cols-3">
+          {["Download a sample", "Upload CSV or Excel", "Map the columns"].map((step, index) => (
+            <li key={step} className="flex items-center gap-2"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{index + 1}</span>{step}</li>
+          ))}
+        </ol>
 
-        <div className="bulkTemplateActions !grid !grid-cols-1 !gap-2 min-[380px]:!grid-cols-2">
-          <LoadingButton type="button" className="secondaryButton !w-full" onClick={downloadSampleCsv} loading={downloading === "csv"} disabled={Boolean(downloading)}>
+        <label className={`relative grid min-h-44 cursor-pointer place-items-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${status === "ready" ? "border-brand-300 bg-brand-50" : status === "failed" ? "border-rose-300 bg-rose-50" : "border-line-strong bg-subtle hover:border-brand-300 hover:bg-brand-50/50"}`}>
+          <span className="grid justify-items-center gap-2">
+            <span className="grid size-12 place-items-center rounded-2xl bg-surface text-brand-700 shadow-card">
+              {status === "reading" ? <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : status === "ready" ? <FileCheck2 className="size-5" /> : <Upload className="size-5" />}
+            </span>
+            <strong className="max-w-full truncate text-sm font-semibold text-ink">{fileName || "Choose a CSV or Excel file"}</strong>
+            <span className="text-xs text-muted">
+              {status === "idle" && "Tap to browse · .csv or .xlsx"}
+              {status === "reading" && "Reading file…"}
+              {status === "ready" && `${rowCount} ${rowCount === 1 ? "row" : "rows"} ready to map`}
+              {status === "failed" && "Could not read this file. Try another one."}
+            </span>
+          </span>
+          <input className="absolute inset-0 cursor-pointer opacity-0" type="file" accept=".csv,.xlsx" onChange={(event) => parseFile(event.target.files?.[0])} />
+        </label>
+
+        <div className="grid grid-cols-2 gap-2">
+          <LoadingButton type="button" variant="secondary" onClick={downloadSampleCsv} loading={downloading === "csv"} disabled={Boolean(downloading)}>
             <Download />
             <span>Sample CSV</span>
           </LoadingButton>
-          <LoadingButton type="button" className="secondaryButton !w-full" onClick={downloadSampleExcel} loading={downloading === "excel"} disabled={Boolean(downloading)}>
+          <LoadingButton type="button" variant="secondary" onClick={downloadSampleExcel} loading={downloading === "excel"} disabled={Boolean(downloading)}>
             <Download />
             <span>Sample Excel</span>
           </LoadingButton>
         </div>
 
-        <div className={`bulkImportStatus ${status}`}>
-          {status === "idle" && <span>Upload a file or download a sample template.</span>}
-          {status === "reading" && <span>Reading file...</span>}
-          {status === "ready" && <span>{rowCount} rows ready. Continue to map fields.</span>}
-          {status === "failed" && <><TriangleAlert /><span>File upload failed.</span></>}
-        </div>
+        {downloadMessage && <FormAlert tone="success">{downloadMessage}</FormAlert>}
+        {error && <FormAlert>{error}</FormAlert>}
 
-        {downloadMessage && <p className="formSuccess" role="status">{downloadMessage}</p>}
-
-        {error && <p className="formError">{error}</p>}
-
-        <button type="button" className="primaryButton !w-full" disabled={status !== "ready"} onClick={goToMapping}>
-          <span>Next: Field Mapping</span>
-          <ArrowRight />
-        </button>
+        <ModalFooter>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={status !== "ready"} onClick={goToMapping}>
+            <span>Continue to mapping</span>
+            <ArrowRight />
+          </button>
+        </ModalFooter>
       </div>
     </Modal>
   );

@@ -1,9 +1,14 @@
+/**
+ * Primary navigation. `bottomNav: false` keeps an item out of the phone tab bar
+ * (which has room for four tabs plus the central "Lend" button).
+ * Add `roles: ["super_admin", ...]` to restrict an item.
+ */
 export const views = [
   { label: "Home", href: "/dashboard", icon: "dashboard" },
   { label: "Transactions", href: "/transactions", icon: "transactions" },
+  { label: "Returns", href: "/returns", icon: "returns", bottomNav: false },
   { label: "Borrowers", href: "/borrowers", icon: "borrowers" },
   { label: "Equipment", href: "/equipment", icon: "equipment" },
-  { label: "Profile", href: "/profile", icon: "profile" },
 ];
 
 export const categories = [

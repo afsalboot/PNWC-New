@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { MapPin, MoreVertical, Phone } from "lucide-react";
+import Link from "next/link";
+import { MapPin, Phone } from "lucide-react";
 import { api, emptyBorrower, filterRows } from "@/components/app/constants";
-import { AppLayout, AsyncForm, ConfirmationDialog, DataPanel, Field, LoadingButton, Modal, RecordActions, TextArea } from "@/components/app/ui";
+import { getInitials } from "@/components/app/navigation";
+import { BorrowerFormModal } from "@/components/app/BorrowerFormModal";
+import { AppLayout, ConfirmationDialog, DataPanel, Field, FilterBar, RecordActions } from "@/components/app/ui";
 import { usePnwcData } from "@/components/app/usePnwcData";
 
 export default function BorrowersPage() {
@@ -46,105 +49,86 @@ export default function BorrowersPage() {
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
+  const activeFilterCount = [filters.city, filters.state, filters.from || filters.to].filter(Boolean).length;
+  const columns = "md:grid-cols-[minmax(180px,1.2fr)_150px_minmax(220px,2fr)_40px]";
+
   return (
     <AppLayout activeView="Borrowers" search={search} onSearch={setSearch} loading={loading} message={message}>
-      <section className="glass filterPanel compactFilterPanel dateFilterPanel !grid !grid-cols-1 !gap-3 !rounded-2xl !p-3 sm:!grid-cols-2 sm:!p-4 xl:!grid-cols-4">
-        <Field label="City" value={filters.city} onChange={(value) => updateFilter("city", value)} options={["", ...cityOptions]} />
-        <Field label="State" value={filters.state} onChange={(value) => updateFilter("state", value)} options={["", ...stateOptions]} />
-        <Field label="From / To" type="date" mode="range" value={{ start: filters.from, end: filters.to }} onChange={(range) => setFilters((current) => ({ ...current, from: range.start, to: range.end }))} />
-        <button type="button" className="secondaryButton !w-full" onClick={() => setFilters({ city: "", state: "", from: "", to: "" })}>Clear</button>
-      </section>
-      <DataPanel title="Previous Borrowers" contentClassName="grid gap-3 md:gap-0" empty="Borrower history starts with the first equipment handover.">
+      <FilterBar activeCount={activeFilterCount} onClear={() => setFilters({ city: "", state: "", from: "", to: "" })}>
+        <Field label="City" value={filters.city} onChange={(value) => updateFilter("city", value)} options={["", ...cityOptions]} emptyLabel="All cities" />
+        <Field label="State" value={filters.state} onChange={(value) => updateFilter("state", value)} options={["", ...stateOptions]} emptyLabel="All states" />
+        <Field label="Added between" type="date" mode="range" value={{ start: filters.from, end: filters.to }} onChange={(range) => setFilters((current) => ({ ...current, from: range.start, to: range.end }))} />
+      </FilterBar>
+      <DataPanel
+        title="Borrowers"
+        count={visibleBorrowers.length}
+        contentClassName="grid gap-2.5 md:gap-0"
+        emptyTitle={borrowers.length ? "No matching borrowers" : "No borrowers yet"}
+        empty={borrowers.length ? "Try a different search or clear the filters." : "Borrowers are added automatically when you lend equipment."}
+      >
         {visibleBorrowers.length ? (
           <>
-            <div className="hidden grid-cols-[minmax(160px,1.1fr)_150px_minmax(300px,2.4fr)_40px] items-center gap-4 border-y border-[#dce4de] bg-[#f6f8f6] px-3 py-2.5 text-[0.64rem] font-extrabold tracking-[0.08em] text-[#74817c] uppercase md:grid">
+            <div className={`hidden items-center gap-4 rounded-xl bg-subtle px-3 py-2.5 text-xs font-medium text-muted md:grid ${columns}`}>
               <span>Borrower</span><span>Phone</span><span>Address</span><span className="sr-only">Actions</span>
             </div>
             {visibleBorrowers.map((borrower) => {
               const fullAddress = borrower.address || "No address added";
               const borrowerCode = borrower.borrowerId || borrower.code || "—";
-              const borrowerNumber = compactBorrowerNumber(borrowerCode);
               const actions = (
                 <RecordActions
                   viewHref={`/borrowers/${borrower.id}`}
                   onEdit={() => setEditingBorrower({ ...emptyBorrower, ...borrower })}
                   onDelete={() => setDeletingBorrower(borrower)}
-                  label="Borrower actions"
-                  triggerIcon={MoreVertical}
-                  triggerClassName="!h-9 !w-9 !rounded-[10px] !border-transparent !bg-transparent hover:!bg-[#eaf2ed]"
+                  label={`Actions for ${borrower.name}`}
                 />
               );
               return (
-                <article className="relative min-w-0 rounded-[16px] border border-[#dce4de] bg-[#fbfcfa] p-4 transition hover:border-[#bad2c7] hover:bg-[#f8fbf9] md:grid md:grid-cols-[minmax(160px,1.1fr)_150px_minmax(300px,2.4fr)_40px] md:items-center md:gap-4 md:rounded-none md:border-x-0 md:border-t-0 md:bg-white md:px-3 md:py-3.5" key={borrower.id}>
-                  <div className="flex min-w-0 items-center justify-between gap-3 md:contents">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#e4f2ea] px-2 text-xs font-extrabold text-[#176453]" title={borrowerCode}>{borrowerNumber}</span>
-                      <strong className="min-w-0 truncate text-[0.95rem] font-[760] text-[#1a2825]">{borrower.name}</strong>
-                    </div>
-                    <div className="md:hidden">{actions}</div>
+                <article className={`relative min-w-0 rounded-2xl border border-line bg-surface p-3.5 transition-colors hover:border-brand-200 md:grid md:items-center md:gap-4 md:rounded-none md:border-x-0 md:border-t-0 md:px-3 md:py-3 md:hover:bg-subtle ${columns}`} key={borrower.id}>
+                  <div className="flex min-w-0 items-center justify-between gap-3">
+                    <Link href={`/borrowers/${borrower.id}`} className="flex min-w-0 items-center gap-3 no-underline">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-sm font-semibold text-brand-800" aria-hidden="true">{getInitials(borrower.name)}</span>
+                      <span className="min-w-0">
+                        <strong className="block truncate text-sm font-semibold text-ink hover:text-brand-800">{borrower.name}</strong>
+                        <span className="block truncate font-mono text-xs text-muted">{borrowerCode}</span>
+                      </span>
+                    </Link>
+                    <div className="-mr-1.5 md:hidden">{actions}</div>
                   </div>
 
-                  <div className="mt-4 grid min-w-0 gap-3 border-t border-[#e3e9e4] pt-3 min-[430px]:grid-cols-2 md:mt-0 md:block md:border-0 md:pt-0">
-                    <div className="min-w-0">
-                      <span className="mb-1.5 block text-[0.62rem] font-extrabold tracking-[0.07em] text-[#74817c] uppercase md:hidden">Phone</span>
-                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#34453f]"><Phone className="h-4 w-4 shrink-0 text-[#6e827a]" /><span className="truncate">{borrower.phone || "Not added"}</span></span>
-                    </div>
-                    <div className="min-w-0 md:hidden">
-                      <span className="mb-1.5 block text-[0.62rem] font-extrabold tracking-[0.07em] text-[#74817c] uppercase">Address</span>
-                      <span className="flex min-w-0 items-start gap-2 text-sm leading-5 text-[#52615c]" title={fullAddress}><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#6e827a]" /><span className="min-w-0 truncate">{fullAddress}</span></span>
-                    </div>
+                  <div className="mt-3 grid min-w-0 gap-1.5 border-t border-line pt-3 md:contents">
+                    <a href={borrower.phone ? `tel:${borrower.phone}` : undefined} className="flex min-w-0 items-center gap-2 text-sm text-ink-soft no-underline md:pointer-events-none">
+                      <Phone className="size-4 shrink-0 text-faint" aria-hidden="true" />
+                      <span className="truncate">{borrower.phone || "Not added"}</span>
+                    </a>
+                    <span className="flex min-w-0 items-center gap-2 text-sm text-muted" title={fullAddress}>
+                      <MapPin className="size-4 shrink-0 text-faint" aria-hidden="true" />
+                      <span className="min-w-0 truncate">{fullAddress}</span>
+                    </span>
                   </div>
-
-                  <div className="hidden min-w-0 items-center gap-2 text-sm text-[#52615c] md:flex" title={fullAddress}><MapPin className="h-4 w-4 shrink-0 text-[#6e827a]" /><span className="min-w-0 truncate">{fullAddress}</span></div>
-                  <div className="hidden md:block">{actions}</div>
+                  <div className="hidden justify-end md:flex">{actions}</div>
                 </article>
               );
             })}
           </>
-        ) : []}
+        ) : null}
       </DataPanel>
       {deletingBorrower && (
         <ConfirmationDialog
-          eyebrow="Borrower module"
           title="Delete borrower?"
-          message="This will remove the borrower record from the system."
+          message="This removes the borrower record from the system."
           details={deletingBorrower.name}
-          confirmLabel="Delete Borrower"
+          confirmLabel="Delete"
           onCancel={() => setDeletingBorrower(null)}
           onConfirm={deleteBorrower}
         />
       )}
-      {editingBorrower && (
-        <Modal eyebrow="Borrower module" title="Edit Borrower" onClose={() => setEditingBorrower(null)}>
-          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2" onSubmit={saveBorrower}>
-            <Field label="Borrower Name" value={editingBorrower.name} onChange={(value) => updateBorrower("name", value)} required />
-            <Field label="Code" value={editingBorrower.code} onChange={(value) => updateBorrower("code", value)} />
-            <Field label="Phone" value={editingBorrower.phone} onChange={(value) => updateBorrower("phone", value)} required />
-            <Field label="Alternate Phone" value={editingBorrower.alternatePhone || ""} onChange={(value) => updateBorrower("alternatePhone", value)} />
-            <Field label="Address Line 1" value={editingBorrower.addressLine1 || ""} onChange={(value) => updateBorrower("addressLine1", value)} />
-            <Field label="Address Line 2" value={editingBorrower.addressLine2 || ""} onChange={(value) => updateBorrower("addressLine2", value)} />
-            <Field label="City" value={editingBorrower.city || ""} onChange={(value) => updateBorrower("city", value)} />
-            <Field label="State" value={editingBorrower.state || ""} onChange={(value) => updateBorrower("state", value)} />
-            <Field label="Pincode" value={editingBorrower.pincode || ""} onChange={(value) => updateBorrower("pincode", value)} />
-            <Field label="Emergency Contact" value={editingBorrower.emergencyContact || ""} onChange={(value) => updateBorrower("emergencyContact", value)} />
-            <TextArea label="Notes" value={editingBorrower.notes || ""} onChange={(value) => updateBorrower("notes", value)} />
-            <LoadingButton className="primaryButton span2">Save Borrower</LoadingButton>
-          </AsyncForm>
-        </Modal>
-      )}
+      {editingBorrower && <BorrowerFormModal borrower={editingBorrower} onChange={updateBorrower} onClose={() => setEditingBorrower(null)} onSubmit={saveBorrower} />}
     </AppLayout>
   );
 }
 
 function uniqueValues(rows, key) {
   return [...new Set(rows.map((row) => row[key]).filter(Boolean))].sort();
-}
-
-function compactBorrowerNumber(value) {
-  const text = String(value || "").trim();
-  const numericSuffix = text.match(/\d+$/)?.[0];
-  if (numericSuffix) return numericSuffix.slice(-2).padStart(2, "0");
-  return text.slice(0, 3).toUpperCase() || "—";
 }
 
 function matchesValue(value, filter) {

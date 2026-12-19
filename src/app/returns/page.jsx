@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { ArrowLeftRight } from "lucide-react";
 import { api, conditions, filterRows } from "@/components/app/constants";
-import { AppLayout, AsyncForm, ConfirmationDialog, Field, LoadingButton, Modal, TextArea, TransactionList } from "@/components/app/ui";
+import { AppLayout, AsyncForm, ConfirmationDialog, Field, FilterBar, LoadingButton, Modal, ModalFooter, TextArea, TransactionList } from "@/components/app/ui";
 import { usePnwcData } from "@/components/app/usePnwcData";
 
 export default function ReturnsPage() {
@@ -45,44 +47,50 @@ export default function ReturnsPage() {
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
+  const activeFilterCount = [filters.receivedBy, filters.condition, filters.from || filters.to].filter(Boolean).length;
+
   return (
-    <AppLayout activeView="Returns" search={search} onSearch={setSearch} loading={loading} message={message}>
-      <section className="glass filterPanel compactFilterPanel dateFilterPanel !grid !grid-cols-1 !gap-3 !rounded-2xl !p-3 sm:!grid-cols-2 sm:!p-4 xl:!grid-cols-4">
-        <Field label="Received By" value={filters.receivedBy} onChange={(value) => updateFilter("receivedBy", value)} options={["", ...receivedByOptions]} />
-        <Field label="Condition" value={filters.condition} onChange={(value) => updateFilter("condition", value)} options={["", ...conditions]} />
-        <Field label="From / To" type="date" mode="range" value={{ start: filters.from, end: filters.to }} onChange={(range) => setFilters((current) => ({ ...current, from: range.start, to: range.end }))} />
-        <button type="button" className="secondaryButton !w-full" onClick={() => setFilters({ receivedBy: "", condition: "", from: "", to: "" })}>Clear</button>
-      </section>
+    <AppLayout
+      activeView="Returns"
+      search={search}
+      onSearch={setSearch}
+      loading={loading}
+      message={message}
+      actions={<Link className="btn btn-secondary" href="/transactions"><ArrowLeftRight /><span>Transactions</span></Link>}
+    >
+      <FilterBar activeCount={activeFilterCount} onClear={() => setFilters({ receivedBy: "", condition: "", from: "", to: "" })}>
+        <Field label="Received by" value={filters.receivedBy} onChange={(value) => updateFilter("receivedBy", value)} options={["", ...receivedByOptions]} emptyLabel="Anyone" />
+        <Field label="Condition" value={filters.condition} onChange={(value) => updateFilter("condition", value)} options={["", ...conditions]} emptyLabel="Any condition" />
+        <Field label="Returned between" type="date" mode="range" value={{ start: filters.from, end: filters.to }} onChange={(range) => setFilters((current) => ({ ...current, from: range.start, to: range.end }))} />
+      </FilterBar>
       <TransactionList
         rows={visibleTransactions}
-        empty="Returned equipment will appear here after the first handover closes."
-        title="Returned transactions"
+        title="Completed returns"
+        empty={returnedTransactions.length ? "Try a different search or clear the filters." : "Returned equipment will appear here once a loan is closed."}
         getViewHref={(transaction) => `/returns/${transaction.id}`}
         onEdit={setEditingReturn}
         onDelete={setDeletingReturn}
       />
       {deletingReturn && (
         <ConfirmationDialog
-          eyebrow="Return module"
           title="Delete return record?"
-          message="This will remove the completed return record from history."
+          message="This removes the completed return from history."
           details={deletingReturn.transactionId}
-          confirmLabel="Delete Return"
+          confirmLabel="Delete"
           onCancel={() => setDeletingReturn(null)}
           onConfirm={deleteReturn}
         />
       )}
       {editingReturn && (
-        <Modal eyebrow="Return module" title="Edit Return Details" onClose={() => setEditingReturn(null)}>
-          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2" onSubmit={saveReturn}>
-            <div className="returnSummary span2">
-              <b>{editingReturn.transactionId}</b>
-              <span>{editingReturn.borrowerName} - {editingReturn.equipmentName}</span>
-            </div>
-            <Field label="Received By" value={editingReturn.receivedBy || ""} onChange={(value) => updateReturn("receivedBy", value)} />
-            <Field label="Return Condition" value={editingReturn.returnCondition || ""} onChange={(value) => updateReturn("returnCondition", value)} options={["", ...conditions]} />
+        <Modal title="Edit return" subtitle={`${editingReturn.transactionId} · ${editingReturn.borrowerName}`} size="md" onClose={() => setEditingReturn(null)}>
+          <AsyncForm className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={saveReturn}>
+            <Field label="Received by" value={editingReturn.receivedBy || ""} onChange={(value) => updateReturn("receivedBy", value)} />
+            <Field label="Return condition" value={editingReturn.returnCondition || ""} onChange={(value) => updateReturn("returnCondition", value)} options={["", ...conditions]} emptyLabel="Not recorded" />
             <TextArea label="Notes" value={editingReturn.notes || ""} onChange={(value) => updateReturn("notes", value)} />
-            <LoadingButton className="primaryButton span2">Save Return</LoadingButton>
+            <ModalFooter>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingReturn(null)}>Cancel</button>
+              <LoadingButton>Save changes</LoadingButton>
+            </ModalFooter>
           </AsyncForm>
         </Modal>
       )}

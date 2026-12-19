@@ -2,18 +2,17 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CircleCheck, FileInput, TriangleAlert } from "lucide-react";
+import { ArrowLeft, FileInput, ListChecks, TriangleAlert, Upload } from "lucide-react";
 import { api } from "@/components/app/constants";
 import {
   equipmentImportFields,
   equipmentImportStorageKey,
   mapRowToEquipment,
 } from "@/components/app/bulkEquipmentImport";
-import { AppLayout, Field, LoadingButton } from "@/components/app/ui";
+import { AppLayout, EmptyState, Field, FormAlert, LoadingButton, SectionHeader } from "@/components/app/ui";
 
 export default function EquipmentImportPage() {
   const [storedImportData] = useState(() => readStoredImportData());
-  const [search, setSearch] = useState("");
   const [importData] = useState(storedImportData);
   const [mapping, setMapping] = useState(storedImportData?.mapping || {});
   const [results, setResults] = useState([]);
@@ -60,74 +59,64 @@ export default function EquipmentImportPage() {
   }
 
   return (
-    <AppLayout activeView="Equipment" search={search} onSearch={setSearch} loading={false} message={message}>
-      <div className="actionHeader !flex !flex-col !items-stretch !gap-3 sm:!flex-row sm:!items-center">
-        <div className="sectionTitle">
-          <div>
-            <span className="eyebrow">Bulk import</span>
-            <h2>Field mapping</h2>
-          </div>
-        </div>
-        <Link className="secondaryButton !w-full sm:!w-auto" href="/equipment"><ArrowLeft /> <span>Back</span></Link>
-      </div>
-
+    <AppLayout
+      activeView="Equipment"
+      title="Import equipment"
+      description="Match each column in your file to an equipment field, then import."
+      loading={false}
+      message={message}
+      actions={<Link className="btn btn-secondary" href="/equipment"><ArrowLeft /><span>Back to equipment</span></Link>}
+    >
       {!importData ? (
-        <section className="glass panel">
-          <p className="emptyText">Upload an equipment file before mapping fields.</p>
-          <Link className="primaryButton" href="/equipment">Go to Equipment</Link>
-        </section>
+        <EmptyState icon={FileInput} title="No file to map" message="Upload a CSV or Excel file from the Equipment page first." action={<Link className="btn btn-primary" href="/equipment?bulk=1"><Upload /><span>Upload a file</span></Link>} />
       ) : (
         <>
-          <section className="glass panel !min-w-0 !rounded-[18px] !p-3.5 sm:!p-5">
-            <div className="bulkImportStatus ready">
-              <FileInput />
-              <span>{importData.fileName} - {importData.rows.length} rows detected.</span>
-            </div>
-            <div className="mappingGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2 xl:!grid-cols-3">
+          <section className="card p-4 sm:p-6">
+            <SectionHeader icon={FileInput} title="Field mapping" subtitle={`${importData.fileName} · ${importData.rows.length} rows detected`} className="mb-5" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {equipmentImportFields.map((field) => (
                 <Field
                   key={field.key}
-                  label={`${field.label}${field.required ? " *" : ""}`}
+                  label={field.label}
                   value={mapping[field.key] || ""}
                   onChange={(value) => updateMapping(field.key, value)}
                   options={["", ...importData.headers]}
+                  emptyLabel="Don't import"
                   required={field.required}
                 />
               ))}
             </div>
           </section>
 
-          <section className="glass panel !min-w-0 !rounded-[18px] !p-3.5 sm:!p-5">
-            <div className="sectionTitle">
-              <div>
-                <span className="eyebrow">Preview</span>
-                <h2>{validRows.length} valid rows</h2>
-              </div>
-            </div>
-            <div className="bulkPreview">
+          <section className="card p-4 sm:p-6">
+            <SectionHeader icon={ListChecks} title="Preview" subtitle={`${validRows.length} of ${mappedRows.length} rows are ready to import`} className="mb-4" />
+            <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
               {mappedRows.slice(0, 8).map((row, index) => (
-                <article key={`${row.code || row.name || "row"}-${index}`} className={!row.name ? "invalidRow" : ""}>
-                  <b>{row.name || "Missing equipment name"}</b>
-                  <span>{row.category || "Uncategorized"} - {row.totalStock} total / {row.availableStock} available</span>
-                </article>
+                <li key={`${row.code || row.name || "row"}-${index}`} className={`min-w-0 rounded-xl border px-3.5 py-3 ${row.name ? "border-line bg-subtle" : "border-rose-200 bg-rose-50"}`}>
+                  <b className={`block truncate text-sm font-semibold ${row.name ? "text-ink" : "text-rose-800"}`}>{row.name || "Missing equipment name"}</b>
+                  <span className="block truncate text-xs text-muted">{row.category || "Uncategorised"} · {row.totalStock} total · {row.availableStock} available</span>
+                </li>
               ))}
+            </ul>
+            {mappedRows.length > 8 && <p className="mt-3 mb-0 text-xs text-muted">Showing the first 8 rows.</p>}
+            <div className="mt-5 flex border-t border-line pt-4 sm:justify-end">
+              <LoadingButton type="button" className="w-full sm:w-auto" disabled={!validRows.length} loading={status === "importing"} onClick={importEquipment}>
+                <Upload /><span>Import {validRows.length} {validRows.length === 1 ? "item" : "items"}</span>
+              </LoadingButton>
             </div>
-            <LoadingButton type="button" className="primaryButton !w-full sm:!w-auto" disabled={!validRows.length} loading={status === "importing"} onClick={importEquipment}>Import Mapped Equipment</LoadingButton>
           </section>
 
           {status !== "idle" && (
-            <section className="glass panel">
-              <div className={`bulkImportStatus ${status}`}>
-                {status === "importing" && <span>Importing equipment...</span>}
-                {status === "success" && <><CircleCheck /><span>{successCount} equipment items imported successfully.</span></>}
-                {status === "failed" && <><TriangleAlert /><span>{successCount} imported, {failedCount} failed.</span></>}
-              </div>
+            <section className="card grid gap-3 p-4 sm:p-6">
+              {status === "importing" && <FormAlert tone="warning">Importing equipment… {results.length} of {validRows.length} done.</FormAlert>}
+              {status === "success" && <FormAlert tone="success">{successCount} equipment items imported successfully. <Link className="font-semibold text-brand-800" href="/equipment">View inventory</Link></FormAlert>}
+              {status === "failed" && <FormAlert>{successCount} imported, {failedCount} failed.</FormAlert>}
               {failedCount > 0 && (
-                <div className="bulkFailures">
+                <ul className="m-0 grid list-none gap-1.5 p-0">
                   {results.filter((result) => !result.ok).map((result, index) => (
-                    <span key={`${result.name}-${index}`}>{result.name}: {result.message}</span>
+                    <li key={`${result.name}-${index}`} className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span><b>{result.name}:</b> {result.message}</span></li>
                   ))}
-                </div>
+                </ul>
               )}
             </section>
           )}

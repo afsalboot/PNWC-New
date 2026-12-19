@@ -1,19 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { AppLayout, Title } from "@/components/app/ui";
-import { usePnwcData } from "@/components/app/usePnwcData";
+import { Settings2 } from "lucide-react";
+import { AppLayout, EmptyState } from "@/components/app/ui";
 
 export default function SettingsPage() {
-  const [search, setSearch] = useState("");
-  const { loading, message } = usePnwcData();
-
   return (
-    <AppLayout activeView="Settings" search={search} onSearch={setSearch} loading={loading} message={message}>
-      <section className="glass panel">
-        <Title eyebrow="System" title="Settings" />
-        <p className="emptyText">Settings controls can be connected here as the configuration options are finalized.</p>
-      </section>
+    <AppLayout activeView="Settings" loading={false}>
+      <EmptyState icon={Settings2} title="Settings are coming soon" message="Workspace configuration options will appear here once they are finalised." />
     </AppLayout>
   );
 }

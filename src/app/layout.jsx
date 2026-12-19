@@ -6,10 +6,17 @@ export const metadata = {
   description: "Hospital equipment lending management system for PNWC.",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#143e34",
+};
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="flex min-h-full flex-col bg-[#f3f5f0] font-[Segoe_UI_Variable,Aptos,Segoe_UI,sans-serif] text-[#1a2825]">
+    <html lang="en" className="h-full">
+      <body className="min-h-full bg-canvas text-ink antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

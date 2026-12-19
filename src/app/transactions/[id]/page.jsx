@@ -2,10 +2,11 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Info, Package, Plus, Trash2 } from "lucide-react";
 import { api, conditions, formatDate } from "@/components/app/constants";
 import { EquipmentPicker } from "@/components/app/IssueModal";
-import { AppLayout, AsyncForm, ConfirmationDialog, DetailGrid, DetailPage, Field, LoadingButton, Modal, RecordActions, TextArea } from "@/components/app/ui";
+import { AppLayout, AsyncForm, ConfirmationDialog, DetailGrid, DetailPage, EmptyState, Field, LoadingButton, Modal, ModalFooter, ProductList, ReadOnlyField, RecordActions, TextArea } from "@/components/app/ui";
 import { usePnwcData } from "@/components/app/usePnwcData";
 
 export default function TransactionDetailsPage() {
@@ -40,82 +41,82 @@ export default function TransactionDetailsPage() {
   }
 
   return (
-    <AppLayout activeView="Transactions" loading={loading} message={message}>
+    <AppLayout activeView="Transactions" title="Transaction" description="Loan details, items and return status." loading={loading} message={message}>
       {transaction ? (
-        <DetailPage eyebrow="Transaction module" title="Transaction details" recordId={transaction.transactionId} status={transaction.status}>
-            <div className="detailPageActions">
-              <RecordActions
-                label={`Actions for ${transaction.transactionId}`}
-                onEdit={() => setEditingTransaction({ ...transaction, items: getEditItems(transaction) })}
-                onDelete={() => setDeletingTransaction(true)}
-              />
-            </div>
-            <section className="transactionProducts !gap-3 !rounded-[22px] !border-slate-200/90 !bg-white !p-4 sm:!p-5 lg:!p-6">
-              <div className="transactionProductsHeader"><div><span>Products in this transaction</span><small>Issued together for this borrower</small></div><b>{getProductItems(transaction).length} product{getProductItems(transaction).length === 1 ? "" : "s"}</b></div>
-              <div className="transactionProductList">
-                {getProductItems(transaction).map((item) => (
-                  <div className="transactionProductRow !rounded-xl !border-slate-200/90 !bg-slate-50/60 !px-3 !py-3" key={item.equipmentId}>
-                    <div><strong>{item.equipmentName}</strong><span>{item.inventoryCode}</span></div>
-                    <b>x{item.quantity}</b>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <DetailGrid title="Transaction information" eyebrow="Details"
+        <DetailPage
+          eyebrow="Transaction"
+          title={transaction.borrowerName || "Transaction details"}
+          recordId={transaction.transactionId}
+          status={transaction.status}
+          backHref="/transactions"
+          backLabel="All transactions"
+          actions={(
+            <RecordActions
+              label={`Actions for ${transaction.transactionId}`}
+              onEdit={() => setEditingTransaction({ ...transaction, items: getEditItems(transaction) })}
+              onDelete={() => setDeletingTransaction(true)}
+            />
+          )}
+        >
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-5">
+            <ProductList icon={Package} title="Items" subtitle="Issued together for this borrower" items={getProductItems(transaction)} />
+            <DetailGrid
+              icon={Info}
+              title="Loan information"
               rows={[
                 ["Borrower", transaction.borrowerName],
-                ["Borrower Phone", transaction.borrowerPhone],
-                ["Issued", formatDate(transaction.transactionDate)],
-                ["Issued By", transaction.issuedBy],
-                ["Returned", formatDate(transaction.returnDate)],
-                ["Received By", transaction.receivedBy],
-                ["Return Condition", transaction.returnCondition],
+                ["Borrower phone", transaction.borrowerPhone],
+                ["Issued on", formatDate(transaction.transactionDate)],
+                ["Issued by", transaction.issuedBy],
+                ["Returned on", formatDate(transaction.returnDate)],
+                ["Received by", transaction.receivedBy],
+                ["Return condition", transaction.returnCondition],
                 ["Notes", transaction.notes],
               ]}
             />
+          </div>
         </DetailPage>
-      ) : <section className="glass panel"><p className="emptyText">Transaction not found.</p></section>}
+      ) : <EmptyState title="Transaction not found" message="It may have been deleted." action={<Link className="btn btn-secondary" href="/transactions">Back to transactions</Link>} />}
       {editingTransaction && (
-        <Modal title="Edit Transaction" onClose={() => setEditingTransaction(null)}>
-          <AsyncForm className="formGrid !grid !grid-cols-1 !gap-3 sm:!grid-cols-2" onSubmit={saveTransaction}>
-            <div className="returnSummary span2">
-              <b>{editingTransaction.transactionId}</b>
-              <span>{editingTransaction.borrowerName} - {editingTransaction.items.length} product{editingTransaction.items.length === 1 ? "" : "s"}</span>
-            </div>
-            <div className="productLines span2">
-              <div className="productLinesHeader"><span>Products in this transaction</span><b>Edit the issue list</b></div>
+        <Modal title="Edit transaction" subtitle={`${editingTransaction.transactionId} · ${editingTransaction.borrowerName}`} onClose={() => setEditingTransaction(null)}>
+          <AsyncForm className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={saveTransaction}>
+            <div className="col-span-full grid gap-2">
+              <span className="label">Items</span>
               {editingTransaction.items.map((item, index) => (
-                <div className="productLine" key={`${index}-${item.equipmentId}`}>
+                <div className="grid grid-cols-[minmax(0,1fr)_72px_auto] items-end gap-2 rounded-xl border border-line bg-subtle p-2.5 sm:gap-3 sm:p-3" key={`${index}-${item.equipmentId}`}>
                   <EquipmentPicker
-                    label={`Product ${index + 1}`}
+                    label={`Item ${index + 1}`}
                     equipment={equipment}
                     selectedId={item.equipmentId}
                     excludedIds={editingTransaction.items.filter((_, rowIndex) => rowIndex !== index).map((row) => row.equipmentId)}
-                    onSelect={(value) => setEditingTransaction((current) => ({ ...current, items: current.items.map((row, rowIndex) => rowIndex === index ? { ...row, equipmentId: value } : row) }))}
+                    onSelect={(value) => setEditingTransaction((current) => ({ ...current, items: current.items.map((row, rowIndex) => (rowIndex === index ? { ...row, equipmentId: value } : row)) }))}
                   />
-                  <label className="field quantityField">
-                    <span>Qty</span>
-                    <input min="1" type="number" value={item.quantity} onChange={(event) => setEditingTransaction((current) => ({ ...current, items: current.items.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row) }))} required />
+                  <label className="grid gap-1.5">
+                    <span className="label">Qty</span>
+                    <input className="input px-2 text-center" min="1" type="number" inputMode="numeric" value={item.quantity} onChange={(event) => setEditingTransaction((current) => ({ ...current, items: current.items.map((row, rowIndex) => (rowIndex === index ? { ...row, quantity: event.target.value } : row)) }))} required />
                   </label>
-                  {editingTransaction.items.length > 1 && <button type="button" className="iconButton small dangerButton productRemoveButton" aria-label="Remove product" title="Remove product" onClick={() => setEditingTransaction((current) => ({ ...current, items: current.items.filter((_, rowIndex) => rowIndex !== index) }))}><Trash2 /></button>}
+                  <button type="button" className="btn btn-ghost btn-icon text-rose-700 hover:bg-rose-50 disabled:invisible" aria-label={`Remove item ${index + 1}`} disabled={editingTransaction.items.length <= 1} onClick={() => setEditingTransaction((current) => ({ ...current, items: current.items.filter((_, rowIndex) => rowIndex !== index) }))}><Trash2 /></button>
                 </div>
               ))}
-              <button type="button" className="secondaryButton addProductButton" onClick={() => setEditingTransaction((current) => ({ ...current, items: [...current.items, { equipmentId: "", quantity: 1 }] }))}><Plus /> <span>Add product</span></button>
+              <button type="button" className="btn btn-secondary btn-sm justify-self-start" onClick={() => setEditingTransaction((current) => ({ ...current, items: [...current.items, { equipmentId: "", quantity: 1 }] }))}><Plus /><span>Add item</span></button>
             </div>
-            <Field label="Issued By" value={editingTransaction.issuedBy || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, issuedBy: value }))} />
-            <div className="field"><span>Received By</span><div className="readonlyField">{editingTransaction.receivedBy || "Not received yet"}</div></div>
-            <Field label="Return Condition" value={editingTransaction.returnCondition || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, returnCondition: value }))} options={["", ...conditions]} />
+            <Field label="Issued by" value={editingTransaction.issuedBy || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, issuedBy: value }))} />
+            <ReadOnlyField label="Received by">{editingTransaction.receivedBy || "Not received yet"}</ReadOnlyField>
+            <Field label="Return condition" value={editingTransaction.returnCondition || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, returnCondition: value }))} options={["", ...conditions]} emptyLabel="Not recorded" />
             <TextArea label="Notes" value={editingTransaction.notes || ""} onChange={(value) => setEditingTransaction((current) => ({ ...current, notes: value }))} />
-            <LoadingButton className="primaryButton span2">Save Transaction</LoadingButton>
+            <ModalFooter>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingTransaction(null)}>Cancel</button>
+              <LoadingButton>Save changes</LoadingButton>
+            </ModalFooter>
           </AsyncForm>
         </Modal>
       )}
       {deletingTransaction && (
         <ConfirmationDialog
           title="Delete transaction?"
-          message="This will remove the lending record from transaction history."
+          message="This removes the lending record from transaction history."
           details={transaction?.transactionId}
-          confirmLabel="Delete Transaction"
+          confirmLabel="Delete"
           onCancel={() => setDeletingTransaction(false)}
           onConfirm={deleteTransaction}
         />
